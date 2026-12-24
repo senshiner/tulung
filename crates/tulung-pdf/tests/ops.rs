@@ -6,7 +6,7 @@
 
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 use printpdf::{Mm, PdfDocument, PdfPage, PdfSaveOptions};
-use tulung_pdf::ops::{arrange_pages, compress_pdf, merge_pdfs, rotate_pdf, split_pdf};
+use tulung_pdf::ops::{arrange_pages, compress_pdf, merge_pdfs, page_count as pdf_page_count, rotate_pdf, split_pdf};
 
 fn sample_pdf(widths_mm: &[f32]) -> Vec<u8> {
     let mut doc = PdfDocument::new("uji");
@@ -267,4 +267,11 @@ fn kompres_pdf_biasa_tetap_valid() {
 #[test]
 fn kompres_menolak_file_bukan_pdf() {
     assert!(compress_pdf(b"bukan pdf").is_err());
+}
+
+#[test]
+fn jumlah_halaman_terbaca() {
+    let pdf = sample_pdf(&[100.0, 110.0, 120.0]);
+    assert_eq!(pdf_page_count(&pdf).unwrap(), 3);
+    assert!(pdf_page_count(b"bukan pdf").is_err());
 }

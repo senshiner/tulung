@@ -125,7 +125,7 @@ clearAllBtn.addEventListener('click', () => {
 });
 
 function outputName() {
-  return (filenameInput.value.trim() || 'tulung-gabung-pdf')
+  return (filenameInput.value.trim() || 'tulung-merged')
     .replace(/[\\/:*?"<>|]/g, '-');
 }
 

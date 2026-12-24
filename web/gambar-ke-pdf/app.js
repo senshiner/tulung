@@ -20,7 +20,7 @@ const errorEl = document.getElementById('error');
 const resultSection = document.getElementById('result-section');
 const filenameInput = document.getElementById('filename');
 const downloadLink = document.getElementById('download-link');
-const pdfPreview = document.getElementById('pdf-preview');
+const resultSummary = document.getElementById('result-summary');
 
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|bmp|gif)$/i;
 
@@ -49,6 +49,12 @@ function loadWasm() {
     });
   }
   return wasmPromise;
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function showError(message) {
@@ -188,7 +194,7 @@ clearAllBtn.addEventListener('click', () => {
 });
 
 function outputName() {
-  return (filenameInput.value.trim() || 'tulung-gambar-ke-pdf')
+  return (filenameInput.value.trim() || 'tulung-images')
     .replace(/[\\/:*?"<>|]/g, '-');
 }
 
@@ -217,7 +223,13 @@ convertBtn.addEventListener('click', async () => {
     pdfUrl = URL.createObjectURL(blob);
     downloadLink.href = pdfUrl;
     downloadLink.download = `${outputName()}.pdf`;
-    pdfPreview.src = pdfUrl;
+    resultSummary.innerHTML = '';
+    [`${images.length} halaman`, formatSize(pdfBytes.length)].forEach((text) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = text;
+      resultSummary.appendChild(chip);
+    });
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {

@@ -292,6 +292,16 @@ fn build_document(sources: &[(&Document, Vec<u32>)]) -> Result<Vec<u8>, String> 
     save(out)
 }
 
+/// Jumlah halaman satu PDF, untuk tampilan pilihan visual di web.
+pub fn page_count(pdf: &[u8]) -> Result<u32, String> {
+    let doc = load(pdf)?;
+    let total = doc.get_pages().len() as u32;
+    if total == 0 {
+        return Err("PDF tidak punya halaman.".to_string());
+    }
+    Ok(total)
+}
+
 /// Gabung beberapa PDF menjadi satu PDF; urutan halaman mengikuti
 /// urutan file masukan.
 pub fn merge_pdfs(pdfs: &[&[u8]]) -> Result<Vec<u8>, String> {
@@ -509,6 +519,12 @@ pub fn compress_pdf(pdf: &[u8]) -> Result<Vec<u8>, String> {
     }
     doc.compress();
     save(doc)
+}
+
+/// Jumlah halaman PDF. Dipanggil shell web untuk grid halaman.
+#[wasm_bindgen]
+pub fn jumlah_halaman(pdf: &[u8]) -> Result<u32, JsValue> {
+    page_count(pdf).map_err(|err| JsValue::from_str(&err))
 }
 
 /// Gabung beberapa PDF menjadi satu. Dipanggil shell web

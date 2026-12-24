@@ -92,7 +92,7 @@ dropArea.addEventListener('drop', (event) => {
 });
 
 function outputName() {
-  return (filenameInput.value.trim() || 'tulung-putar-pdf')
+  return (filenameInput.value.trim() || 'tulung-rotated')
     .replace(/[\\/:*?"<>|]/g, '-');
 }
 
