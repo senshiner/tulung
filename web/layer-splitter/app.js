@@ -30,6 +30,7 @@ var layers = [];
 var characterCanvas = null;
 var toastTimer = null;
 var runToken = 0;
+var loadToken = 0;
 var hasSplit = false;
 var debounceTimer = null;
 
@@ -85,16 +86,19 @@ function colorName(r, g, b) {
 
 // Palet median-cut berbobot dari histogram 5 bit per kanal (32768 bin).
 // Tidak ada array per piksel, jadi foto besar tetap ringan.
-function buildPalette(data, target) {
-  var counts = new Int32Array(32768);
+function buildPalette(data, target, minAlpha) {
+  var counts = new Float64Array(32768);
   var sumR = new Float64Array(32768);
   var sumG = new Float64Array(32768);
   var sumB = new Float64Array(32768);
   for (var i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
+    if (data[i + 3] < minAlpha) continue;
     var bin = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
-    counts[bin]++;
-    sumR[bin] += data[i]; sumG[bin] += data[i + 1]; sumB[bin] += data[i + 2];
+    var weight = data[i + 3] / 255;
+    counts[bin] += weight;
+    sumR[bin] += data[i] * weight;
+    sumG[bin] += data[i + 1] * weight;
+    sumB[bin] += data[i + 2] * weight;
   }
   var bins = [];
   for (var b = 0; b < 32768; b++) if (counts[b]) bins.push(b);
@@ -162,21 +166,31 @@ function buildPalette(data, target) {
 }
 
 async function splitLayers(colorTarget, minRegion, report) {
+  // Snapshot sumber: ganti gambar di tengah proses tidak mencampur hasil.
+  var src = sourceCanvas;
   // Analisis di ukuran kecil, hasil PNG tetap ukuran sumber.
   var scaleA = Math.min(1, MAX_ANALYSIS_SIDE /
-    Math.max(sourceCanvas.width, sourceCanvas.height));
-  var w = Math.max(1, Math.round(sourceCanvas.width * scaleA));
-  var h = Math.max(1, Math.round(sourceCanvas.height * scaleA));
+    Math.max(src.width, src.height));
+  var w = Math.max(1, Math.round(src.width * scaleA));
+  var h = Math.max(1, Math.round(src.height * scaleA));
   var ana = document.createElement('canvas');
   ana.width = w; ana.height = h;
   var actx = ana.getContext('2d', { willReadFrequently: true });
-  actx.drawImage(sourceCanvas, 0, 0, w, h);
+  actx.drawImage(src, 0, 0, w, h);
   var data = actx.getImageData(0, 0, w, h).data;
   var n = w * h;
 
+  // Gambar alpha tipis tetap diproses, bukan dianggap kosong.
+  var maxAlpha = 0;
+  for (var ai = 3; ai < data.length; ai += 4) {
+    if (data[ai] > maxAlpha) maxAlpha = data[ai];
+  }
+  if (!maxAlpha) return null;
+  var minAlpha = Math.min(16, maxAlpha);
+
   report(8, 'Membaca warna.');
   await nextFrame();
-  var lut = buildPalette(data, colorTarget);
+  var lut = buildPalette(data, colorTarget, minAlpha);
   if (!lut) return null;
 
   // Tiap piksel masuk warna palet terdekat, per baris agar UI bernapas.
@@ -186,7 +200,7 @@ async function splitLayers(colorTarget, minRegion, report) {
     var row = y * w;
     for (var x = 0; x < w; x++) {
       var i = row + x, o = i * 4, alpha = data[o + 3];
-      if (alpha >= 128) {
+      if (alpha >= minAlpha) {
         assign[i] = lut[((data[o] >> 3) << 10) | ((data[o + 1] >> 3) << 5) | (data[o + 2] >> 3)];
       } else if (alpha > 0) {
         edgePixels.push(i);
@@ -277,6 +291,17 @@ async function splitLayers(colorTarget, minRegion, report) {
     .sort(function (a, b) { return counts[a] - counts[b]; });
   for (var pass = 0; pass < 4 && alive > 1; pass++) {
     var mergedAny = false;
+    // Wilayah pulau tanpa tetangga digabung ke wilayah terbesar
+    // agar batas layer tetap berlaku.
+    var largestRoot = -1, secondRoot = -1;
+    for (var li2 = 0; li2 < regionCount; li2++) {
+      if (find(li2) !== li2) continue;
+      if (largestRoot < 0 || counts[li2] > counts[largestRoot]) {
+        secondRoot = largestRoot; largestRoot = li2;
+      } else if (secondRoot < 0 || counts[li2] > counts[secondRoot]) {
+        secondRoot = li2;
+      }
+    }
     for (var oi = 0; oi < order.length; oi++) {
       var rid = order[oi];
       if (find(rid) !== rid) continue;
@@ -288,6 +313,11 @@ async function splitLayers(colorTarget, minRegion, report) {
           bestCount = counts[root]; bestRoot = root;
         }
       });
+      if (bestRoot < 0 && alive > MAX_LAYERS) {
+        bestRoot = rid === largestRoot ? secondRoot : largestRoot;
+        if (bestRoot >= 0) bestRoot = find(bestRoot);
+        if (bestRoot === rid) bestRoot = -1;
+      }
       if (bestRoot < 0) continue;
       parent[rid] = bestRoot;
       counts[bestRoot] += counts[rid];
@@ -363,8 +393,8 @@ async function splitLayers(colorTarget, minRegion, report) {
   }
 
   // Bangun PNG layer terpotong seukuran isi, di resolusi sumber.
-  var srcW = sourceCanvas.width, srcH = sourceCanvas.height;
-  var srcData = sourceCanvas.getContext('2d', { willReadFrequently: true })
+  var srcW = src.width, srcH = src.height;
+  var srcData = src.getContext('2d', { willReadFrequently: true })
     .getImageData(0, 0, srcW, srcH).data;
   var nameCounts = {};
   var result = [];
@@ -420,7 +450,6 @@ async function splitLayers(colorTarget, minRegion, report) {
 // Satu PNG transparan berisi semua layer selain Latar.
 function buildCharacter() {
   var parts = layers.filter(function (l) { return !l.isBackground && l.visible; });
-  if (!parts.length) parts = layers;
   if (!parts.length) return null;
   var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
   parts.forEach(function (l) {
@@ -469,11 +498,17 @@ function renderLayers() {
     var eye = document.createElement('button');
     eye.className = 'eye';
     eye.type = 'button';
-    eye.textContent = layer.visible ? 'Tampil' : 'Sembunyi';
+    eye.textContent = layer.visible ? 'Sembunyikan' : 'Tampilkan';
+    eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
     eye.title = 'Tampilkan atau sembunyikan layer';
     eye.addEventListener('click', function () {
       layer.visible = !layer.visible;
-      renderLayers();
+      row.className = layer.visible ? 'layer' : 'layer off';
+      eye.textContent = layer.visible ? 'Sembunyikan' : 'Tampilkan';
+      eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
+      characterBtn.disabled = !layers.some(function (l) {
+        return !l.isBackground && l.visible;
+      });
       updatePreview();
     });
     thumb.appendChild(eye);
@@ -517,7 +552,9 @@ function renderLayers() {
       sourceCanvas.width + '×' + sourceCanvas.height;
   }
   downloadAllBtn.disabled = layers.length === 0;
-  characterBtn.disabled = layers.length === 0;
+  characterBtn.disabled = !layers.some(function (l) {
+    return !l.isBackground && l.visible;
+  });
 }
 
 async function runSplit() {
@@ -542,6 +579,7 @@ async function runSplit() {
     if (!result || !result.length) {
       layers = [];
       characterCanvas = null;
+      hasSplit = true;
       renderLayers();
       say('Gambar kosong. Pakai gambar lain.', true);
     } else {
@@ -555,7 +593,10 @@ async function runSplit() {
       showToast(layers.length + ' layer siap.');
     }
   } catch (err) {
-    if (token === runToken) say('Gagal memisahkan. Coba gambar lebih kecil.', true);
+    if (token === runToken) {
+      renderLayers();
+      say('Gagal memisahkan. Coba gambar lebih kecil.', true);
+    }
   }
   if (token === runToken) {
     progressBox.style.display = 'none';
@@ -571,10 +612,23 @@ function loadFile(file) {
     say('File tidak terbaca. Pakai PNG atau JPG.', true);
     return;
   }
-  baseName = name.replace(/\.[^.]+$/, '') || 'gambar';
+  if (file.size > 64 * 1024 * 1024) {
+    say('File terlalu besar. Maks 64 MiB.', true);
+    return;
+  }
+  // Batalkan proses yang jalan; hasil lama tidak boleh menimpa gambar baru.
+  var token = ++loadToken;
+  runToken++;
+  clearTimeout(debounceTimer);
+  progressBox.style.display = 'none';
+  splitBtn.disabled = true;
+  say('Memuat gambar.');
   var url = URL.createObjectURL(file);
   var img = new Image();
   img.onload = function () {
+    if (token !== loadToken) { URL.revokeObjectURL(url); return; }
+    runToken++;
+    baseName = name.replace(/\.[^.]+$/, '') || 'gambar';
     var scale = Math.min(1, MAX_SOURCE_SIDE /
       Math.max(img.naturalWidth, img.naturalHeight));
     sourceCanvas = document.createElement('canvas');
@@ -582,17 +636,22 @@ function loadFile(file) {
     sourceCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     sourceCanvas.getContext('2d', { willReadFrequently: true })
       .drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
+    layers = [];
+    characterCanvas = null;
+    hasSplit = false;
+    renderLayers();
     previewImg.src = url;
     previewImg.hidden = false;
     previewCanvas.hidden = true;
     previewBox.style.display = 'block';
     clearBtn.hidden = false;
     splitBtn.disabled = false;
-    hasSplit = false;
     say('Gambar siap. Tekan Split.');
   };
   img.onerror = function () {
     URL.revokeObjectURL(url);
+    if (token !== loadToken) return;
+    splitBtn.disabled = !sourceCanvas;
     say('File tidak terbaca. Pakai PNG atau JPG.', true);
   };
   img.src = url;
@@ -660,14 +719,15 @@ downloadAllBtn.addEventListener('click', function () {
   downloadAllBtn.disabled = true;
   say('Membuat ZIP.');
   var pending = layers.map(function (layer) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       layer.canvas.toBlob(function (blob) {
+        if (!blob) { reject(new Error('png')); return; }
         blob.arrayBuffer().then(function (buf) {
           resolve({
             name: layer.name.replace(/\s+/g, '-') + '.png',
             bytes: new Uint8Array(buf)
           });
-        });
+        }, reject);
       }, 'image/png');
     });
   });
@@ -676,11 +736,17 @@ downloadAllBtn.addEventListener('click', function () {
     say('ZIP siap diunduh.');
     showToast('ZIP siap diunduh.');
     downloadAllBtn.disabled = false;
+  }).catch(function () {
+    downloadAllBtn.disabled = false;
+    say('Gagal membuat ZIP. Coba lagi.', true);
   });
 });
 
 characterBtn.addEventListener('click', function () {
-  if (!characterCanvas) return;
+  if (!characterCanvas) {
+    say('Tidak ada layer karakter terlihat.', true);
+    return;
+  }
   characterCanvas.toBlob(function (blob) {
     if (blob) {
       saveBlob(blob, baseName + '-karakter.png');
@@ -697,10 +763,14 @@ fileInput.addEventListener('change', function () {
 pickBtn.addEventListener('click', function () { fileInput.click(); });
 clearBtn.addEventListener('click', function () {
   runToken++;
+  loadToken++;
+  clearTimeout(debounceTimer);
   sourceCanvas = null;
+  baseName = 'gambar';
   layers = [];
   characterCanvas = null;
   hasSplit = false;
+  previewImg.removeAttribute('src');
   previewBox.style.display = 'none';
   clearBtn.hidden = true;
   splitBtn.disabled = true;
