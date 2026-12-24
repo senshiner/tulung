@@ -1,4 +1,4 @@
-// Pisah PDF: shell web untuk tulung-pdf (WASM).
+// Split PDF: shell web untuk tulung-pdf (WASM).
 // Alur: baca file sebagai byte -> kirim ke pisah_pdf() di WASM
 // -> terima array byte PDF -> satu tautan unduh per file hasil.
 // Tidak ada server.

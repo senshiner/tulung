@@ -87,3 +87,31 @@ input[type="checkbox"]{accent-color:var(--accent);width:18px;height:18px;vertica
   #pdf-preview{height:400px}
   .option-btn{flex:1 1 auto}
 }
+
+/* Form profil: label di atas input, grid sama lebar. */
+.field{display:block;margin:14px 0}
+.field-label{display:block;font-weight:700;margin-bottom:6px}
+.field-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.field-grid-2 .field{margin:0}
+.field-grid-2 input{width:100%;box-sizing:border-box}
+.margin-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.margin-grid label{display:block;font-weight:600;font-size:14px;color:var(--muted)}
+.margin-grid input{display:block;width:100%;box-sizing:border-box;margin-top:4px}
+
+/* Hasil pindai: angka ringkas, kelompok masalah, detail tertutup. */
+.scan-format{margin:0 0 10px;color:var(--muted);font-weight:600}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat-card{background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px}
+.stat-card strong{display:block;font-size:22px;line-height:1.1}
+.stat-card span{font-size:13px;color:var(--muted)}
+.scan-groups{margin-top:14px;display:grid;gap:8px}
+.group-row{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600}
+.group-row .count{background:var(--accent);color:#fff;border-radius:999px;
+  padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.scan-ok{color:var(--ok);font-weight:700;margin:0}
+.scan-detail{margin-top:12px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.scan-detail summary{font-weight:700;cursor:pointer}
+.scan-facts{margin-top:10px;display:grid;gap:6px;font-size:14px}
+.scan-facts p{margin:0}
+.issue-list{margin:12px 0 4px;padding-left:20px;display:grid;gap:6px;font-size:14px}

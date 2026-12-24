@@ -1,4 +1,4 @@
-// Putar PDF: shell web untuk tulung-pdf (WASM).
+// Rotate PDF: shell web untuk tulung-pdf (WASM).
 // Alur: baca file sebagai byte -> kirim ke putar_pdf() di WASM
 // beserta derajat dan rentang halaman -> terima byte PDF hasil
 // -> unduh + pratinjau. Tidak ada server.

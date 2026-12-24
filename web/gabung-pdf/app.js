@@ -1,4 +1,4 @@
-// Gabung PDF: shell web untuk tulung-pdf (WASM).
+// Merge PDF: shell web untuk tulung-pdf (WASM).
 // Alur: baca tiap file sebagai byte -> kirim ke gabung_pdf() di WASM
 // -> terima byte PDF gabungan -> unduh + pratinjau. Tidak ada server.
 //

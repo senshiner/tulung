@@ -1,4 +1,4 @@
-// Kompres PDF: shell web untuk tulung-pdf (WASM).
+// Compress PDF: shell web untuk tulung-pdf (WASM).
 // Alur: baca file sebagai byte -> kirim ke kompres_pdf() di WASM
 // -> terima byte PDF hasil -> tampilkan perbandingan ukuran, unduh,
 // pratinjau. Tidak ada server.

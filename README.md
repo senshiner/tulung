@@ -27,11 +27,11 @@ Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembl
 | Tool | Status | Keterangan |
 | --- | --- | --- |
 | PDF | Siap dipakai | Gambar jadi satu PDF |
-| Gabung PDF | Siap dipakai | Beberapa PDF jadi satu file |
-| Pisah PDF | Siap dipakai | Rentang halaman jadi file terpisah |
-| Kompres PDF | Siap dipakai | Perkecil ukuran PDF |
-| Putar PDF | Siap dipakai | Putar halaman 90/180/270 derajat |
-| Atur Halaman | Siap dipakai | Urutkan dan hapus halaman PDF |
+| Merge PDF | Siap dipakai | Beberapa PDF jadi satu file |
+| Split PDF | Siap dipakai | Rentang halaman jadi file terpisah |
+| Compress PDF | Siap dipakai | Perkecil ukuran PDF |
+| Rotate PDF | Siap dipakai | Putar halaman 90/180/270 derajat |
+| Organize Pages | Siap dipakai | Urutkan dan hapus halaman PDF |
 | Doc Format | Siap dipakai | Format .docx otomatis sesuai pedoman dosen |
 | Trace SVG | Siap dipakai | Ubah gambar jadi vector |
 
@@ -73,7 +73,7 @@ crates/tulung-trace/   Mesin Trace SVG, dikompilasi ke WebAssembly
 ## Roadmap
 
 - **Tahap 0, Fondasi:** repo, workspace Cargo, shell web, CI. (selesai)
-- **Tahap 1, Gambar ke PDF:** port my-pdf ke Rust + WASM, perbaiki bug endpoint dan gambar tinggi. (selesai)
+- **Tahap 1, Image to PDF:** port my-pdf ke Rust + WASM, perbaiki bug endpoint dan gambar tinggi. (selesai)
 - **Tahap 2, Doc Format:** pindai .docx, rapor pindai (informasi), perbaiki satu klik, regenerasi daftar isi/tabel/gambar/pustaka, isi identik kata per kata. (selesai)
 - **Tahap 3, Tulis Tangan:** teks jadi PDF tulisan tangan.
 - **Tahap 4, Profil dan berbagi:** penomoran (tabel/gambar) dan gaya sitasi di dalam profil. (Profil kustom, share lewat link, daftar pustaka, dan mode banding sudah jadi di Tahap 2.)
