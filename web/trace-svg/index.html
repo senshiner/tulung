@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trace SVG — Tulung</title>
+  <link rel="stylesheet" href="../tulung.css">
+</head>
+<body>
+  <main class="wrap fade-in">
+    <header class="topbar">
+      <a class="logo" href="../" aria-label="Tulung">
+        <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M6 14 Q24 6 42 14" stroke="#17151F" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 13 V38" stroke="#17151F" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="6" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <circle cx="42" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <circle cx="24" cy="40" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#6C4CF1"/>
+        </svg>
+        TULUNG
+      </a>
+    </header>
+
+    <section class="workspace">
+      <a class="back" href="../">&lsaquo; Tools</a>
+      <p class="eyebrow" style="margin:16px 0 0">Area kerja · Trace SVG</p>
+      <h1>Trace SVG</h1>
+      <p class="lead">Atur, lihat hasil, ekspor.</p>
+
+      <label id="drop-area" class="drop" for="file-input">
+        <strong>Taruh gambar di sini</strong>
+        <span>PNG atau JPG. Diproses di browser.</span>
+        <input id="file-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
+      </label>
+
+      <div class="toolbar">
+        <button id="pick-btn" class="tool-btn" type="button">Pilih gambar</button>
+        <button id="clear-btn" class="tool-btn" type="button" disabled>Hapus</button>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Preview">
+        <button class="tab" role="tab" aria-selected="true" type="button">Preview</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Layers</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Detail</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Colors</button>
+      </div>
+
+      <div id="canvas" class="canvas">
+        <p class="empty" id="canvas-empty">Belum ada gambar.</p>
+        <div id="compare" class="compare" hidden>
+          <div class="compare-media">
+            <span class="tag tag-before">PNG</span>
+            <span class="tag tag-after" id="after-tag" hidden>SVG</span>
+            <img id="before-img" alt="Gambar asli">
+            <div class="after" id="after-wrap" hidden><img id="after-img" alt="Hasil trace SVG"></div>
+          </div>
+          <input id="compare-range" type="range" min="0" max="100" value="50"
+                 aria-label="Geser perbandingan" hidden>
+        </div>
+      </div>
+
+      <div class="stats" id="stats" hidden>
+        <div class="stat"><b id="stat-path">–</b><span>path</span></div>
+        <div class="stat"><b id="stat-color">–</b><span>warna</span></div>
+        <div class="stat"><b id="stat-size">–</b><span>ukuran SVG</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="slider-row">
+          <div class="slider-head"><label for="colors">Colors</label><output id="colors-out">16</output></div>
+          <input id="colors" type="range" min="2" max="64" step="1" value="16">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="detail">Detail</label><output id="detail-out">Sedang</output></div>
+          <input id="detail" type="range" min="0" max="2" step="1" value="1">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="threshold">Threshold</label><output id="threshold-out">60</output></div>
+          <input id="threshold" type="range" min="0" max="100" step="1" value="60">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="trace-btn" class="btn btn-primary" type="button" disabled>Trace</button>
+        <button id="download-btn" class="btn btn-ghost" type="button" disabled>Download SVG</button>
+      </div>
+
+      <p id="status" class="status-line" role="status">File diproses di perangkat kamu.</p>
+    </section>
+
+    <footer>
+      <p>&copy; 2026 Tulung &middot; Lisensi MIT</p>
+    </footer>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

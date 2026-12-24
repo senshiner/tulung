@@ -1,0 +1,21 @@
+{
+  "name": "tulung-trace",
+  "type": "module",
+  "description": "Mesin Tulung Trace SVG, dikompilasi ke WebAssembly.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/senshiner/tulung"
+  },
+  "files": [
+    "tulung_trace_bg.wasm",
+    "tulung_trace.js",
+    "tulung_trace.d.ts"
+  ],
+  "main": "tulung_trace.js",
+  "types": "tulung_trace.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

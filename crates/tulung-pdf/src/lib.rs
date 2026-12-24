@@ -5,22 +5,23 @@
 //! shell web (`web/gambar-ke-pdf`). Semua pemrosesan jalan di browser,
 //! dokumen pengguna tidak pernah diunggah ke server.
 
-use std::io::Cursor;
-
-use image::ImageDecoder;
 use printpdf::{
     ImageOptimizationOptions, Mm, Op, PdfDocument, PdfPage, PdfSaveOptions, Pt, RawImage,
     XObjectTransform,
 };
 use wasm_bindgen::prelude::*;
 
-pub mod ops;
+/// Versi tulung-pdf yang sedang berjalan di browser.
+#[wasm_bindgen]
+pub fn tulung_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
 
 /// DPI acuan saat menempatkan gambar (sama dengan default printpdf).
 const DPI: f32 = 300.0;
 
 /// Opsi halaman untuk Gambar ke PDF, dipilih pengguna di halaman tool.
-/// Default: potret, A4, tanpa margin.
+/// Default mengikuti iLovePDF: potret, A4, tanpa margin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PdfOptions {
     pub orientation: Orientation,
@@ -131,19 +132,6 @@ pub fn build_pdf_from_images_with_options(
     images: &[Vec<u8>],
     options: &PdfOptions,
 ) -> Result<Vec<u8>, String> {
-    let rotations = vec![0; images.len()];
-    build_pdf_from_images_with_rotations(images, &rotations, options)
-}
-
-/// Seperti `build_pdf_from_images_with_options`, plus rotasi manual
-/// per gambar (derajat, kelipatan 90, searah jarum jam). Orientasi
-/// EXIF selalu diterapkan lebih dulu, jadi hasil PDF sama dengan
-/// yang terlihat di pratinjau browser.
-pub fn build_pdf_from_images_with_rotations(
-    images: &[Vec<u8>],
-    rotations: &[u32],
-    options: &PdfOptions,
-) -> Result<Vec<u8>, String> {
     if images.is_empty() {
         return Err("Tidak ada gambar untuk diubah menjadi PDF.".to_string());
     }
@@ -151,10 +139,7 @@ pub fn build_pdf_from_images_with_rotations(
     let mut pages = Vec::with_capacity(images.len());
     let mut warnings = Vec::new();
     for (index, bytes) in images.iter().enumerate() {
-        let rotation = rotations.get(index).copied().unwrap_or(0);
-        let prepared = prepare_image(bytes, rotation)
-            .map_err(|err| format!("Gambar ke-{} tidak bisa dibaca: {err}", index + 1))?;
-        let image = RawImage::decode_from_bytes(&prepared, &mut warnings)
+        let image = RawImage::decode_from_bytes(bytes, &mut warnings)
             .map_err(|err| format!("Gambar ke-{} tidak bisa dibaca: {err}", index + 1))?;
         let image_id = doc.add_image(&image);
         let (page_w_mm, page_h_mm, transform) = page_layout(&image, options);
@@ -174,60 +159,6 @@ pub fn build_pdf_from_images_with_rotations(
     Ok(doc
         .with_pages(pages)
         .save(&save_options, &mut warnings))
-}
-
-/// Siapkan byte gambar sebelum disematkan ke PDF: terapkan orientasi
-/// EXIF, lalu rotasi manual dari pengguna.
-///
-/// Foto dari HP sering disimpan miring (mis. lanskap) dengan penanda
-/// EXIF yang menyatakan cara menampilkannya (potret). Browser
-/// menghormati penanda itu di pratinjau, tapi byte mentahnya tetap
-/// miring — tanpa langkah ini hasil PDF jadi menyamping. Gambar yang
-/// tidak perlu diubah dikembalikan apa adanya, supaya kualitasnya
-/// tidak turun karena encode ulang.
-fn prepare_image(bytes: &[u8], rotation: u32) -> Result<Vec<u8>, String> {
-    let rotation = rotation % 360;
-    if rotation % 90 != 0 {
-        return Err(format!(
-            "Rotasi harus kelipatan 90 derajat, bukan {rotation}."
-        ));
-    }
-    let mut reader = image::ImageReader::new(Cursor::new(bytes));
-    reader = reader
-        .with_guessed_format()
-        .map_err(|err| err.to_string())?;
-    let format = reader.format();
-    let mut decoder = reader.into_decoder().map_err(|err| err.to_string())?;
-    let orientation = decoder.orientation().map_err(|err| err.to_string())?;
-    let has_exif_orientation = orientation != image::metadata::Orientation::NoTransforms;
-    if !has_exif_orientation && rotation == 0 {
-        return Ok(bytes.to_vec());
-    }
-    let mut img =
-        image::DynamicImage::from_decoder(decoder).map_err(|err| err.to_string())?;
-    if has_exif_orientation {
-        img.apply_orientation(orientation);
-    }
-    img = match rotation {
-        90 => img.rotate90(),
-        180 => img.rotate180(),
-        270 => img.rotate270(),
-        _ => img,
-    };
-    let mut out = Vec::new();
-    match format {
-        Some(image::ImageFormat::Jpeg) => {
-            let encoder =
-                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
-            img.write_with_encoder(encoder)
-                .map_err(|err| err.to_string())?;
-        }
-        _ => {
-            img.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
-                .map_err(|err| err.to_string())?;
-        }
-    }
-    Ok(out)
 }
 
 /// Hitung ukuran halaman dan transform gambar.
@@ -269,14 +200,12 @@ fn page_layout(image: &RawImage, options: &PdfOptions) -> (f32, f32, XObjectTran
 
 /// Gambar ke PDF, dipanggil shell web (`web/gambar-ke-pdf/app.js`).
 ///
-/// Menerima array `Uint8Array` (satu per gambar), array rotasi manual
-/// per gambar (derajat, kelipatan 90), plus tiga string opsi
+/// Menerima array `Uint8Array` (satu per gambar) plus tiga string opsi
 /// (orientasi, ukuran halaman, margin) dan mengembalikan byte PDF
 /// sebagai `Uint8Array`.
 #[wasm_bindgen]
 pub fn images_to_pdf(
     images: &js_sys::Array,
-    rotations: &js_sys::Array,
     orientation: &str,
     page_size: &str,
     margin: &str,
@@ -287,11 +216,7 @@ pub fn images_to_pdf(
     for value in images.iter() {
         decoded.push(js_sys::Uint8Array::new(&value).to_vec());
     }
-    let mut rots = Vec::with_capacity(images.length() as usize);
-    for value in rotations.iter() {
-        rots.push(value.as_f64().unwrap_or(0.0) as u32);
-    }
-    build_pdf_from_images_with_rotations(&decoded, &rots, &options)
+    build_pdf_from_images_with_options(&decoded, &options)
         .map_err(|err| JsValue::from_str(&err))
 }
 
@@ -467,41 +392,5 @@ mod tests {
         // 2400x1800 px disematkan utuh (batas 2 MB bawaan dimatikan).
         let pdf = build_pdf_from_images(&[test_png(2400, 1800)]).unwrap();
         assert_eq!(max_embedded_width(&pdf), 2400);
-    }
-
-    #[test]
-    fn orientasi_exif_diterapkan() {
-        // Fixture: JPEG tersimpan 600x300 (lanskap) dengan EXIF
-        // orientation=6; tampilan yang benar 300x600 (potret).
-        // Ukuran Fit memakai ukuran tampil: 300 px -> 72 pt,
-        // 600 px -> 144 pt pada 300 DPI.
-        let bytes = include_bytes!("../tests/fixtures/exif-orientasi-6.jpg");
-        let opts = options("portrait", "fit", "none");
-        let pdf = build_pdf_from_images_with_options(&[bytes.to_vec()], &opts).unwrap();
-        let (w, h) = first_page_size(&pdf);
-        assert!((w - 72.0).abs() < 0.5, "lebar halaman {w}");
-        assert!((h - 144.0).abs() < 0.5, "tinggi halaman {h}");
-    }
-
-    #[test]
-    fn rotasi_90_menukar_dimensi() {
-        // 400x300 diputar 90 derajat -> tampil 300x400 px.
-        // Ukuran Fit: 300 px -> 72 pt, 400 px -> 96 pt.
-        let opts = options("portrait", "fit", "none");
-        let pdf =
-            build_pdf_from_images_with_rotations(&[test_png(400, 300)], &[90], &opts)
-                .unwrap();
-        let (w, h) = first_page_size(&pdf);
-        assert!((w - 72.0).abs() < 0.5, "lebar halaman {w}");
-        assert!((h - 96.0).abs() < 0.5, "tinggi halaman {h}");
-    }
-
-    #[test]
-    fn rotasi_bukan_kelipatan_90_ditolak() {
-        let opts = PdfOptions::default_options();
-        assert!(
-            build_pdf_from_images_with_rotations(&[test_png(10, 10)], &[45], &opts)
-                .is_err()
-        );
     }
 }

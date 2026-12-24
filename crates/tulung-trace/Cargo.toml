@@ -1,0 +1,15 @@
+[package]
+name = "tulung-trace"
+version = "0.1.0"
+edition = "2021"
+description = "Mesin Tulung Trace SVG, dikompilasi ke WebAssembly."
+license = "MIT"
+repository = "https://github.com/senshiner/tulung"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+vtracer = "1.0"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
