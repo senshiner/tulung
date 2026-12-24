@@ -57,6 +57,10 @@
   .layer .name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .layer .meta{color:#b9b3c9;font-size:13px;margin-top:2px}
   .layer button{padding:8px 16px;flex:0 0 auto}
+  .progress{display:none;height:10px;background:#262136;border-radius:999px;
+    overflow:hidden;margin-top:16px}
+  .progress-bar{height:100%;width:0;background:var(--purple);border-radius:999px;
+    transition:width .25s ease}
   .status{color:#b9b3c9;margin:14px 0 0;min-height:20px}
   .status.err{color:#ff9db1}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
@@ -100,8 +104,11 @@
 
     <div class="row">
       <button class="primary" id="split" type="button" disabled>Split</button>
+      <button class="primary" id="character" type="button" disabled>Karakter saja</button>
       <button class="primary" id="download-all" type="button" disabled>Download all</button>
     </div>
+
+    <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
 
     <div class="stats" id="stats">
       <div class="stat"><b id="st-layer">0</b><span>layer</span></div>

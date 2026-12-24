@@ -6,6 +6,7 @@ var pickBtn = document.getElementById('pick');
 var clearBtn = document.getElementById('clear');
 var splitBtn = document.getElementById('split');
 var downloadAllBtn = document.getElementById('download-all');
+var characterBtn = document.getElementById('character');
 var previewBox = document.getElementById('preview');
 var previewImg = document.getElementById('preview-img');
 var statsBox = document.getElementById('stats');
@@ -15,11 +16,21 @@ var statusEl = document.getElementById('status');
 var toastEl = document.getElementById('toast');
 var colorsInput = document.getElementById('colors');
 var detailInput = document.getElementById('detail');
+var progressBox = document.getElementById('progress');
+var progressBar = document.getElementById('progress-bar');
+
+var MAX_SOURCE_SIDE = 2048;   // ukuran PNG hasil
+var MAX_ANALYSIS_SIDE = 1024; // ukuran analisis wilayah, mask dinaikkan lagi
+var MAX_LAYERS = 160;         // wilayah terkecil digabung sampai batas ini
 
 var sourceCanvas = null;
 var baseName = 'gambar';
 var layers = [];
+var characterCanvas = null;
 var toastTimer = null;
+var runToken = 0;
+var hasSplit = false;
+var debounceTimer = null;
 
 function say(text, isError) {
   statusEl.textContent = text;
@@ -44,6 +55,15 @@ function saveBlob(blob, name) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
 
+function nextFrame() {
+  return new Promise(function (resolve) {
+    var done = false;
+    function finish() { if (!done) { done = true; resolve(); } }
+    requestAnimationFrame(finish);
+    setTimeout(finish, 50);
+  });
+}
+
 var COLOR_NAMES = [
   ['Hitam', 20, 18, 28], ['Putih', 246, 244, 238], ['Abu', 128, 128, 134],
   ['Kulit', 255, 214, 178], ['Pink', 255, 150, 180], ['Merah', 220, 50, 60],
@@ -54,259 +74,367 @@ var COLOR_NAMES = [
 function colorName(r, g, b) {
   var best = 'Warna';
   var bestDist = Infinity;
-  COLOR_NAMES.forEach(function (entry) {
-    var d = (r - entry[1]) * (r - entry[1]) +
-            (g - entry[2]) * (g - entry[2]) +
-            (b - entry[3]) * (b - entry[3]);
-    if (d < bestDist) { bestDist = d; best = entry[0]; }
-  });
+  for (var i = 0; i < COLOR_NAMES.length; i++) {
+    var e = COLOR_NAMES[i];
+    var d = (r - e[1]) * (r - e[1]) + (g - e[2]) * (g - e[2]) + (b - e[3]) * (b - e[3]);
+    if (d < bestDist) { bestDist = d; best = e[0]; }
+  }
   return best;
 }
 
-// Median cut: kelompokkan warna gambar jadi palet sejumlah target.
+// Palet median-cut berbobot dari histogram 5 bit per kanal (32768 bin).
+// Tidak ada array per piksel, jadi foto besar tetap ringan.
 function buildPalette(data, target) {
-  var samples = [];
-  var stride = Math.max(1, Math.floor(data.length / 4 / 60000));
-  for (var i = 0; i < data.length; i += 4 * stride) {
-    if (data[i + 3] >= 128) samples.push([data[i], data[i + 1], data[i + 2]]);
+  var counts = new Int32Array(32768);
+  var sumR = new Float64Array(32768);
+  var sumG = new Float64Array(32768);
+  var sumB = new Float64Array(32768);
+  for (var i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    var bin = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
+    counts[bin]++;
+    sumR[bin] += data[i]; sumG[bin] += data[i + 1]; sumB[bin] += data[i + 2];
   }
-  if (!samples.length) return [];
-  var boxes = [samples];
+  var bins = [];
+  for (var b = 0; b < 32768; b++) if (counts[b]) bins.push(b);
+  if (!bins.length) return null;
+
+  function binChannel(bin, c) {
+    return c === 0 ? bin >> 10 : c === 1 ? (bin >> 5) & 31 : bin & 31;
+  }
+  var boxes = [bins];
   while (boxes.length < target) {
-    var splitIdx = -1;
-    var splitRange = -1;
-    var splitChannel = 0;
-    boxes.forEach(function (box, idx) {
-      if (box.length < 2) return;
+    var splitIdx = -1, splitRange = 0, splitChannel = 0;
+    for (var bi = 0; bi < boxes.length; bi++) {
+      var box = boxes[bi];
+      if (box.length < 2) continue;
       for (var c = 0; c < 3; c++) {
-        var lo = 255, hi = 0;
-        box.forEach(function (p) {
-          if (p[c] < lo) lo = p[c];
-          if (p[c] > hi) hi = p[c];
-        });
+        var lo = 31, hi = 0;
+        for (var j = 0; j < box.length; j++) {
+          var v = binChannel(box[j], c);
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
         if (hi - lo > splitRange) {
-          splitRange = hi - lo;
-          splitIdx = idx;
-          splitChannel = c;
+          splitRange = hi - lo; splitIdx = bi; splitChannel = c;
         }
       }
+    }
+    if (splitIdx < 0) break;
+    var chosen = boxes.splice(splitIdx, 1)[0];
+    chosen.sort(function (a, b2) {
+      return binChannel(a, splitChannel) - binChannel(b2, splitChannel);
     });
-    if (splitIdx < 0 || splitRange === 0) break;
-    var box = boxes.splice(splitIdx, 1)[0];
-    box.sort(function (a, b) { return a[splitChannel] - b[splitChannel]; });
-    var mid = Math.floor(box.length / 2);
-    boxes.push(box.slice(0, mid));
-    boxes.push(box.slice(mid));
+    var total = 0;
+    for (var k = 0; k < chosen.length; k++) total += counts[chosen[k]];
+    var acc = 0, mid = 1;
+    for (var m = 0; m < chosen.length - 1; m++) {
+      acc += counts[chosen[m]];
+      if (acc >= total / 2) { mid = m + 1; break; }
+    }
+    boxes.push(chosen.slice(0, mid));
+    boxes.push(chosen.slice(mid));
   }
-  return boxes.map(function (box) {
-    var r = 0, g = 0, b = 0;
-    box.forEach(function (p) { r += p[0]; g += p[1]; b += p[2]; });
-    var n = Math.max(1, box.length);
-    return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+
+  var palette = boxes.map(function (box) {
+    var r = 0, g = 0, bl = 0, n = 0;
+    box.forEach(function (bin) {
+      r += sumR[bin]; g += sumG[bin]; bl += sumB[bin]; n += counts[bin];
+    });
+    return [Math.round(r / n), Math.round(g / n), Math.round(bl / n)];
   });
+
+  // LUT bin -> warna palet terdekat, penugasan piksel tinggal lookup.
+  var lut = new Uint8Array(32768);
+  for (var q = 0; q < 32768; q++) {
+    var cr = ((q >> 10) << 3) + 4, cg = (((q >> 5) & 31) << 3) + 4, cb = ((q & 31) << 3) + 4;
+    var best = 0, bestDist = Infinity;
+    for (var p = 0; p < palette.length; p++) {
+      var d = (cr - palette[p][0]) * (cr - palette[p][0]) +
+              (cg - palette[p][1]) * (cg - palette[p][1]) +
+              (cb - palette[p][2]) * (cb - palette[p][2]);
+      if (d < bestDist) { bestDist = d; best = p; }
+    }
+    lut[q] = best;
+  }
+  return lut;
 }
 
-function splitLayers(canvas, colorTarget, minRegion) {
-  var w = canvas.width;
-  var h = canvas.height;
-  var ctx = canvas.getContext('2d');
-  var image = ctx.getImageData(0, 0, w, h);
-  var data = image.data;
-  var palette = buildPalette(data, colorTarget);
-  if (!palette.length) return [];
+async function splitLayers(colorTarget, minRegion, report) {
+  // Analisis di ukuran kecil, hasil PNG tetap ukuran sumber.
+  var scaleA = Math.min(1, MAX_ANALYSIS_SIDE /
+    Math.max(sourceCanvas.width, sourceCanvas.height));
+  var w = Math.max(1, Math.round(sourceCanvas.width * scaleA));
+  var h = Math.max(1, Math.round(sourceCanvas.height * scaleA));
+  var ana = document.createElement('canvas');
+  ana.width = w; ana.height = h;
+  var actx = ana.getContext('2d', { willReadFrequently: true });
+  actx.drawImage(sourceCanvas, 0, 0, w, h);
+  var data = actx.getImageData(0, 0, w, h).data;
+  var n = w * h;
 
-  // Tiap piksel masuk warna palet terdekat.
-  var assign = new Int32Array(w * h).fill(-1);
-  var cache = new Map();
-  for (var i = 0; i < w * h; i++) {
-    var o = i * 4;
-    if (data[o + 3] < 128) continue;
-    var key = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
-    var idx = cache.get(key);
-    if (idx === undefined) {
-      idx = 0;
-      var bestDist = Infinity;
-      palette.forEach(function (p, pi) {
-        var d = (data[o] - p[0]) * (data[o] - p[0]) +
-                (data[o + 1] - p[1]) * (data[o + 1] - p[1]) +
-                (data[o + 2] - p[2]) * (data[o + 2] - p[2]);
-        if (d < bestDist) { bestDist = d; idx = pi; }
-      });
-      cache.set(key, idx);
-    }
-    assign[i] = idx;
-  }
+  report(8, 'Membaca warna.');
+  await nextFrame();
+  var lut = buildPalette(data, colorTarget);
+  if (!lut) return null;
 
-  // Wilayah terhubung: union-find piksel sewarna yang bersebelahan.
-  var parent = new Int32Array(w * h);
-  for (var j = 0; j < w * h; j++) parent[j] = j;
-  function find(x) {
-    while (parent[x] !== x) {
-      parent[x] = parent[parent[x]];
-      x = parent[x];
-    }
-    return x;
-  }
-  function union(a, b) {
-    a = find(a); b = find(b);
-    if (a !== b) parent[b] = a;
-  }
+  // Tiap piksel masuk warna palet terdekat, per baris agar UI bernapas.
+  var assign = new Uint8Array(n).fill(255);
+  var edgePixels = [];
   for (var y = 0; y < h; y++) {
+    var row = y * w;
     for (var x = 0; x < w; x++) {
-      var p = y * w + x;
-      if (assign[p] < 0) continue;
-      if (x + 1 < w && assign[p + 1] === assign[p]) union(p, p + 1);
-      if (y + 1 < h && assign[p + w] === assign[p]) union(p, p + w);
-    }
-  }
-
-  // Wilayah kecil digabung ke tetangga terbesar, berulang sampai bersih.
-  var regionOf = new Int32Array(w * h).fill(-1);
-  for (var pass = 0; pass < 24; pass++) {
-    var counts = new Map();
-    for (var k = 0; k < w * h; k++) {
-      if (assign[k] < 0) { regionOf[k] = -1; continue; }
-      var root = find(k);
-      regionOf[k] = root;
-      counts.set(root, (counts.get(root) || 0) + 1);
-    }
-    var small = [];
-    counts.forEach(function (count, root) {
-      if (count < minRegion) small.push(root);
-    });
-    if (!small.length || counts.size <= 1) break;
-    var neighbors = new Map();
-    function noteNeighbor(a, b) {
-      if (a < 0 || b < 0 || a === b) return;
-      if (!neighbors.has(a)) neighbors.set(a, new Map());
-      var m = neighbors.get(a);
-      m.set(b, (m.get(b) || 0) + 1);
-    }
-    for (var yy = 0; yy < h; yy++) {
-      for (var xx = 0; xx < w; xx++) {
-        var pp = yy * w + xx;
-        if (xx + 1 < w) {
-          noteNeighbor(regionOf[pp], regionOf[pp + 1]);
-          noteNeighbor(regionOf[pp + 1], regionOf[pp]);
-        }
-        if (yy + 1 < h) {
-          noteNeighbor(regionOf[pp], regionOf[pp + w]);
-          noteNeighbor(regionOf[pp + w], regionOf[pp]);
-        }
+      var i = row + x, o = i * 4, alpha = data[o + 3];
+      if (alpha >= 128) {
+        assign[i] = lut[((data[o] >> 3) << 10) | ((data[o + 1] >> 3) << 5) | (data[o + 2] >> 3)];
+      } else if (alpha > 0) {
+        edgePixels.push(i);
       }
     }
-    var merged = 0;
-    small.forEach(function (root) {
-      var m = neighbors.get(root);
-      if (!m || !m.size) return;
-      var bestRoot = -1;
-      var bestCount = -1;
-      m.forEach(function (shared, other) {
-        var score = (counts.get(other) || 0) + shared;
-        if (score > bestCount) { bestCount = score; bestRoot = other; }
+    if ((y & 127) === 127) {
+      report(8 + Math.round(22 * y / h), 'Memetakan warna.');
+      await nextFrame();
+    }
+  }
+
+  // Wilayah terhubung: flood fill tumpukan typed array.
+  report(32, 'Mencari wilayah.');
+  await nextFrame();
+  var region = new Int32Array(n).fill(-1);
+  var counts = [];
+  var stack = new Int32Array(n);
+  for (var s = 0; s < n; s++) {
+    if (assign[s] === 255 || region[s] >= 0) continue;
+    var id = counts.length;
+    var color = assign[s];
+    var sp = 0, count = 0;
+    stack[sp++] = s;
+    region[s] = id;
+    while (sp > 0) {
+      var cur = stack[--sp];
+      count++;
+      var cx = cur % w;
+      if (cx > 0 && region[cur - 1] < 0 && assign[cur - 1] === color) {
+        region[cur - 1] = id; stack[sp++] = cur - 1;
+      }
+      if (cx < w - 1 && region[cur + 1] < 0 && assign[cur + 1] === color) {
+        region[cur + 1] = id; stack[sp++] = cur + 1;
+      }
+      if (cur >= w && region[cur - w] < 0 && assign[cur - w] === color) {
+        region[cur - w] = id; stack[sp++] = cur - w;
+      }
+      if (cur < n - w && region[cur + w] < 0 && assign[cur + w] === color) {
+        region[cur + w] = id; stack[sp++] = cur + w;
+      }
+    }
+    counts.push(count);
+  }
+  var regionCount = counts.length;
+  if (!regionCount) return null;
+
+  // Ketetanggaan wilayah dari piksel batas saja.
+  report(48, 'Menggabung wilayah kecil.');
+  await nextFrame();
+  var edgeKeys = [];
+  for (var ey = 0; ey < h; ey++) {
+    var erow = ey * w;
+    for (var ex = 0; ex < w; ex++) {
+      var ep = erow + ex, er = region[ep];
+      if (er < 0) continue;
+      if (ex < w - 1 && region[ep + 1] >= 0 && region[ep + 1] !== er) {
+        edgeKeys.push(Math.min(er, region[ep + 1]) * regionCount +
+                      Math.max(er, region[ep + 1]));
+      }
+      if (ey < h - 1 && region[ep + w] >= 0 && region[ep + w] !== er) {
+        edgeKeys.push(Math.min(er, region[ep + w]) * regionCount +
+                      Math.max(er, region[ep + w]));
+      }
+    }
+  }
+  edgeKeys.sort(function (a, b) { return a - b; });
+  var neighbors = new Array(regionCount);
+  for (var ni = 0; ni < regionCount; ni++) neighbors[ni] = new Map();
+  for (var ek = 0; ek < edgeKeys.length; ek++) {
+    var key = edgeKeys[ek];
+    var shared = 1;
+    while (ek + 1 < edgeKeys.length && edgeKeys[ek + 1] === key) { ek++; shared++; }
+    var ra = Math.floor(key / regionCount), rb = key % regionCount;
+    neighbors[ra].set(rb, shared);
+    neighbors[rb].set(ra, shared);
+  }
+  edgeKeys = null;
+
+  // Gabung wilayah terkecil ke tetangga terbesar, di tingkat wilayah saja.
+  var parent = new Int32Array(regionCount);
+  for (var pi = 0; pi < regionCount; pi++) parent[pi] = pi;
+  function find(a) {
+    while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+    return a;
+  }
+  var alive = regionCount;
+  var order = counts.map(function (c, idx) { return idx; })
+    .sort(function (a, b) { return counts[a] - counts[b]; });
+  for (var pass = 0; pass < 4 && alive > 1; pass++) {
+    var mergedAny = false;
+    for (var oi = 0; oi < order.length; oi++) {
+      var rid = order[oi];
+      if (find(rid) !== rid) continue;
+      if (counts[rid] >= minRegion && alive <= MAX_LAYERS) continue;
+      var bestRoot = -1, bestCount = -1;
+      neighbors[rid].forEach(function (sharedEdge, other) {
+        var root = find(other);
+        if (root !== rid && counts[root] > bestCount) {
+          bestCount = counts[root]; bestRoot = root;
+        }
       });
-      if (bestRoot >= 0) { union(root, bestRoot); merged++; }
-    });
-    if (!merged) break;
+      if (bestRoot < 0) continue;
+      parent[rid] = bestRoot;
+      counts[bestRoot] += counts[rid];
+      alive--;
+      mergedAny = true;
+      neighbors[rid].forEach(function (sharedEdge, other) {
+        var root = find(other);
+        if (root === bestRoot || root === rid) return;
+        neighbors[bestRoot].set(root,
+          (neighbors[bestRoot].get(root) || 0) + sharedEdge);
+        neighbors[root].delete(rid);
+        neighbors[root].set(bestRoot,
+          (neighbors[root].get(bestRoot) || 0) + sharedEdge);
+      });
+      neighbors[rid] = null;
+      if ((oi & 2047) === 2047) await nextFrame();
+    }
+    if (!mergedAny) break;
+    order = order.filter(function (idx) { return find(idx) === idx; })
+      .sort(function (a, b) { return counts[a] - counts[b]; });
   }
 
   // Piksel tepi semi-transparan ikut wilayah tetangganya.
-  for (var s = 0; s < w * h; s++) {
-    regionOf[s] = assign[s] < 0 ? -1 : find(s);
-  }
-  var queue = [];
-  for (var t = 0; t < w * h; t++) {
-    if (regionOf[t] >= 0) queue.push(t);
-  }
-  for (var qi = 0; qi < queue.length; qi++) {
-    var cur = queue[qi];
-    var cx = cur % w;
-    var cy = Math.floor(cur / w);
-    var around = [];
-    if (cx > 0) around.push(cur - 1);
-    if (cx + 1 < w) around.push(cur + 1);
-    if (cy > 0) around.push(cur - w);
-    if (cy + 1 < h) around.push(cur + w);
-    around.forEach(function (nb) {
-      if (regionOf[nb] < 0 && data[nb * 4 + 3] > 0) {
-        regionOf[nb] = regionOf[cur];
-        assign[nb] = assign[cur];
-        queue.push(nb);
-      }
-    });
-  }
-
-  // Kumpulkan wilayah akhir.
-  var regions = new Map();
-  for (var m2 = 0; m2 < w * h; m2++) {
-    if (assign[m2] < 0) continue;
-    var r2 = regionOf[m2];
-    var region = regions.get(r2);
-    if (!region) {
-      region = { root: r2, count: 0, border: 0, r: 0, g: 0, b: 0,
-                 minX: w, minY: h, maxX: 0, maxY: 0 };
-      regions.set(r2, region);
+  var pending = edgePixels;
+  for (var epPass = 0; epPass < 8 && pending.length; epPass++) {
+    var rest = [];
+    for (var qi = 0; qi < pending.length; qi++) {
+      var qp = pending[qi], qx = qp % w, found = -1;
+      if (qx > 0 && region[qp - 1] >= 0) found = region[qp - 1];
+      else if (qx < w - 1 && region[qp + 1] >= 0) found = region[qp + 1];
+      else if (qp >= w && region[qp - w] >= 0) found = region[qp - w];
+      else if (qp < n - w && region[qp + w] >= 0) found = region[qp + w];
+      if (found >= 0) region[qp] = found; else rest.push(qp);
     }
-    var px = m2 % w;
-    var py = Math.floor(m2 / w);
-    var oo = m2 * 4;
-    region.count++;
-    region.r += data[oo]; region.g += data[oo + 1]; region.b += data[oo + 2];
-    if (px === 0 || py === 0 || px === w - 1 || py === h - 1) region.border++;
-    if (px < region.minX) region.minX = px;
-    if (py < region.minY) region.minY = py;
-    if (px > region.maxX) region.maxX = px;
-    if (py > region.maxY) region.maxY = py;
+    if (rest.length === pending.length) break;
+    pending = rest;
   }
 
-  var list = Array.from(regions.values());
-  list.sort(function (a, b) { return b.count - a.count; });
-  // Wilayah yang paling menyentuh tepi gambar adalah latar.
+  // Kumpulkan wilayah akhir: jumlah, tepi, kotak, warna rata-rata.
+  report(62, 'Menyiapkan layer.');
+  await nextFrame();
+  var finals = new Map();
+  for (var fy = 0; fy < h; fy++) {
+    for (var fx = 0; fx < w; fx++) {
+      var fp = fy * w + fx;
+      if (region[fp] < 0) continue;
+      var root = find(region[fp]);
+      var fin = finals.get(root);
+      if (!fin) {
+        fin = { root: root, count: 0, border: 0, r: 0, g: 0, b: 0,
+                minX: w, minY: h, maxX: 0, maxY: 0 };
+        finals.set(root, fin);
+      }
+      var fo = fp * 4;
+      fin.count++;
+      fin.r += data[fo]; fin.g += data[fo + 1]; fin.b += data[fo + 2];
+      if (fx === 0 || fy === 0 || fx === w - 1 || fy === h - 1) fin.border++;
+      if (fx < fin.minX) fin.minX = fx;
+      if (fy < fin.minY) fin.minY = fy;
+      if (fx > fin.maxX) fin.maxX = fx;
+      if (fy > fin.maxY) fin.maxY = fy;
+    }
+  }
+  var list = Array.from(finals.values())
+    .sort(function (a, b) { return b.count - a.count; });
   var background = null;
-  list.forEach(function (region) {
-    if (!background || region.border > background.border) background = region;
+  list.forEach(function (fin) {
+    if (!background || fin.border > background.border) background = fin;
   });
-  // Latar hanya bila wilayah menutupi sebagian besar tepi gambar.
-  if (background && background.border > 0.3 * 2 * (w + h)) {
-    list = [background].concat(list.filter(function (r) { return r !== background; }));
+  var hasBackground = background && background.border > 0.3 * 2 * (w + h);
+  if (hasBackground) {
+    list = [background].concat(list.filter(function (f) { return f !== background; }));
   }
 
+  // Bangun PNG layer terpotong seukuran isi, di resolusi sumber.
+  var srcW = sourceCanvas.width, srcH = sourceCanvas.height;
+  var srcData = sourceCanvas.getContext('2d', { willReadFrequently: true })
+    .getImageData(0, 0, srcW, srcH).data;
   var nameCounts = {};
-  return list.map(function (region, index) {
-    var avgR = Math.round(region.r / region.count);
-    var avgG = Math.round(region.g / region.count);
-    var avgB = Math.round(region.b / region.count);
+  var result = [];
+  for (var li = 0; li < list.length; li++) {
+    var fin2 = list[li];
+    var isBg = hasBackground && fin2 === background;
     var name;
-    if (index === 0 && background && region === background &&
-        background.border > 0.3 * 2 * (w + h)) {
+    if (isBg) {
       name = 'Latar';
     } else {
-      var base = colorName(avgR, avgG, avgB);
+      var base = colorName(Math.round(fin2.r / fin2.count),
+        Math.round(fin2.g / fin2.count), Math.round(fin2.b / fin2.count));
       nameCounts[base] = (nameCounts[base] || 0) + 1;
       name = base + ' ' + nameCounts[base];
     }
+    var bx = Math.floor(fin2.minX * srcW / w);
+    var by = Math.floor(fin2.minY * srcH / h);
+    var bx2 = Math.min(srcW, Math.ceil((fin2.maxX + 1) * srcW / w));
+    var by2 = Math.min(srcH, Math.ceil((fin2.maxY + 1) * srcH / h));
+    var bw = Math.max(1, bx2 - bx), bh = Math.max(1, by2 - by);
     var layerCanvas = document.createElement('canvas');
-    layerCanvas.width = w;
-    layerCanvas.height = h;
+    layerCanvas.width = bw; layerCanvas.height = bh;
     var lctx = layerCanvas.getContext('2d');
-    var out = lctx.createImageData(w, h);
-    for (var q = 0; q < w * h; q++) {
-      if (regionOf[q] !== region.root) continue;
-      var qo = q * 4;
-      out.data[qo] = data[qo];
-      out.data[qo + 1] = data[qo + 1];
-      out.data[qo + 2] = data[qo + 2];
-      out.data[qo + 3] = data[qo + 3];
+    var out = lctx.createImageData(bw, bh);
+    for (var ly = by; ly < by2; ly++) {
+      var ay = Math.min(h - 1, Math.floor(ly * h / srcH));
+      for (var lx = bx; lx < bx2; lx++) {
+        var ax = Math.min(w - 1, Math.floor(lx * w / srcW));
+        var ap = ay * w + ax;
+        if (region[ap] < 0 || find(region[ap]) !== fin2.root) continue;
+        var so = (ly * srcW + lx) * 4;
+        var oo = ((ly - by) * bw + (lx - bx)) * 4;
+        out.data[oo] = srcData[so];
+        out.data[oo + 1] = srcData[so + 1];
+        out.data[oo + 2] = srcData[so + 2];
+        out.data[oo + 3] = srcData[so + 3];
+      }
     }
     lctx.putImageData(out, 0, 0);
-    return {
-      name: name,
-      canvas: layerCanvas,
-      count: region.count,
-      bbox: [region.minX, region.minY,
-             region.maxX - region.minX + 1, region.maxY - region.minY + 1]
-    };
+    result.push({
+      name: name, canvas: layerCanvas, count: fin2.count,
+      bbox: [bx, by, bw, bh], isBackground: isBg
+    });
+    if ((li & 7) === 7) {
+      report(62 + Math.round(34 * li / list.length), 'Menyiapkan layer.');
+      await nextFrame();
+    }
+  }
+  report(100, 'Selesai.');
+  return result;
+}
+
+// Satu PNG transparan berisi semua layer selain Latar.
+function buildCharacter() {
+  var parts = layers.filter(function (l) { return !l.isBackground; });
+  if (!parts.length) parts = layers;
+  if (!parts.length) return null;
+  var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+  parts.forEach(function (l) {
+    minX = Math.min(minX, l.bbox[0]); minY = Math.min(minY, l.bbox[1]);
+    maxX = Math.max(maxX, l.bbox[0] + l.bbox[2]);
+    maxY = Math.max(maxY, l.bbox[1] + l.bbox[3]);
   });
+  var c = document.createElement('canvas');
+  c.width = Math.max(1, maxX - minX);
+  c.height = Math.max(1, maxY - minY);
+  var ctx = c.getContext('2d');
+  parts.forEach(function (l) {
+    ctx.drawImage(l.canvas, l.bbox[0] - minX, l.bbox[1] - minY);
+  });
+  return c;
 }
 
 function renderLayers() {
@@ -317,13 +445,10 @@ function renderLayers() {
     var thumb = document.createElement('div');
     thumb.className = 'thumb';
     var tc = document.createElement('canvas');
-    var bw = layer.bbox[2];
-    var bh = layer.bbox[3];
-    var scale = Math.min(56 / bw, 56 / bh, 1);
-    tc.width = Math.max(1, Math.round(bw * scale));
-    tc.height = Math.max(1, Math.round(bh * scale));
-    tc.getContext('2d').drawImage(layer.canvas,
-      layer.bbox[0], layer.bbox[1], bw, bh, 0, 0, tc.width, tc.height);
+    var scale = Math.min(56 / layer.bbox[2], 56 / layer.bbox[3], 1);
+    tc.width = Math.max(1, Math.round(layer.bbox[2] * scale));
+    tc.height = Math.max(1, Math.round(layer.bbox[3] * scale));
+    tc.getContext('2d').drawImage(layer.canvas, 0, 0, tc.width, tc.height);
     thumb.appendChild(tc);
     var info = document.createElement('div');
     info.className = 'info';
@@ -332,8 +457,8 @@ function renderLayers() {
     nameEl.textContent = layer.name;
     var meta = document.createElement('div');
     meta.className = 'meta';
-    meta.textContent = bw + '×' + bh + ' · ' +
-      layer.canvas.width + '×' + layer.canvas.height + ' PNG';
+    meta.textContent = layer.bbox[2] + '×' + layer.bbox[3] + ' PNG · posisi ' +
+      layer.bbox[0] + ',' + layer.bbox[1];
     info.appendChild(nameEl);
     info.appendChild(meta);
     var btn = document.createElement('button');
@@ -358,28 +483,49 @@ function renderLayers() {
       sourceCanvas.width + '×' + sourceCanvas.height;
   }
   downloadAllBtn.disabled = layers.length === 0;
+  characterBtn.disabled = layers.length === 0;
 }
 
-function runSplit() {
+async function runSplit() {
   if (!sourceCanvas) return;
-  say('Memisahkan layer.');
+  var token = ++runToken;
   splitBtn.disabled = true;
-  setTimeout(function () {
-    try {
-      layers = splitLayers(sourceCanvas,
-        Number(colorsInput.value), Number(detailInput.value));
-      if (!layers.length) {
-        say('Gambar kosong. Pakai gambar lain.', true);
-      } else {
-        renderLayers();
-        say(layers.length + ' layer siap diunduh.');
-        showToast(layers.length + ' layer siap.');
-      }
-    } catch (err) {
-      say('Gagal memisahkan. Coba gambar lebih kecil.', true);
+  downloadAllBtn.disabled = true;
+  characterBtn.disabled = true;
+  progressBox.style.display = 'block';
+  progressBar.style.width = '4%';
+  say('Memisahkan layer.');
+  var started = performance.now();
+  try {
+    var result = await splitLayers(
+      Number(colorsInput.value), Number(detailInput.value),
+      function (pct, text) {
+        if (token !== runToken) return;
+        progressBar.style.width = pct + '%';
+        say(text + ' ' + pct + '%');
+      });
+    if (token !== runToken) return;
+    if (!result || !result.length) {
+      layers = [];
+      characterCanvas = null;
+      renderLayers();
+      say('Gambar kosong. Pakai gambar lain.', true);
+    } else {
+      layers = result;
+      characterCanvas = buildCharacter();
+      hasSplit = true;
+      renderLayers();
+      var seconds = ((performance.now() - started) / 1000).toFixed(1);
+      say(layers.length + ' layer siap diunduh. ' + seconds + ' detik.');
+      showToast(layers.length + ' layer siap.');
     }
+  } catch (err) {
+    if (token === runToken) say('Gagal memisahkan. Coba gambar lebih kecil.', true);
+  }
+  if (token === runToken) {
+    progressBox.style.display = 'none';
     splitBtn.disabled = false;
-  }, 30);
+  }
 }
 
 function loadFile(file) {
@@ -394,17 +540,18 @@ function loadFile(file) {
   var url = URL.createObjectURL(file);
   var img = new Image();
   img.onload = function () {
-    var maxSide = 2048;
-    var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    var scale = Math.min(1, MAX_SOURCE_SIDE /
+      Math.max(img.naturalWidth, img.naturalHeight));
     sourceCanvas = document.createElement('canvas');
     sourceCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
     sourceCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-    sourceCanvas.getContext('2d').drawImage(img, 0, 0,
-      sourceCanvas.width, sourceCanvas.height);
+    sourceCanvas.getContext('2d', { willReadFrequently: true })
+      .drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
     previewImg.src = url;
     previewBox.style.display = 'block';
     clearBtn.hidden = false;
     splitBtn.disabled = false;
+    hasSplit = false;
     say('Gambar siap. Tekan Split.');
   };
   img.onerror = function () {
@@ -495,27 +642,46 @@ downloadAllBtn.addEventListener('click', function () {
   });
 });
 
+characterBtn.addEventListener('click', function () {
+  if (!characterCanvas) return;
+  characterCanvas.toBlob(function (blob) {
+    if (blob) {
+      saveBlob(blob, baseName + '-karakter.png');
+      say('Karakter siap diunduh.');
+      showToast('Karakter siap diunduh.');
+    }
+  }, 'image/png');
+});
+
 fileInput.addEventListener('change', function () {
   loadFile(fileInput.files[0]);
   fileInput.value = '';
 });
 pickBtn.addEventListener('click', function () { fileInput.click(); });
 clearBtn.addEventListener('click', function () {
+  runToken++;
   sourceCanvas = null;
   layers = [];
+  characterCanvas = null;
+  hasSplit = false;
   previewBox.style.display = 'none';
   clearBtn.hidden = true;
   splitBtn.disabled = true;
+  progressBox.style.display = 'none';
   renderLayers();
   say('Belum ada gambar.');
 });
 splitBtn.addEventListener('click', runSplit);
-colorsInput.addEventListener('input', function () {
+
+function onSlider() {
   document.getElementById('colors-out').textContent = colorsInput.value;
-});
-detailInput.addEventListener('input', function () {
   document.getElementById('detail-out').textContent = detailInput.value;
-});
+  if (!sourceCanvas || !hasSplit) return;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(runSplit, 600);
+}
+colorsInput.addEventListener('input', onSlider);
+detailInput.addEventListener('input', onSlider);
 ['dragenter', 'dragover'].forEach(function (eventName) {
   drop.addEventListener(eventName, function (event) {
     event.preventDefault();
