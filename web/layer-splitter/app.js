@@ -9,6 +9,7 @@ var downloadAllBtn = document.getElementById('download-all');
 var characterBtn = document.getElementById('character');
 var previewBox = document.getElementById('preview');
 var previewImg = document.getElementById('preview-img');
+var previewCanvas = document.getElementById('preview-canvas');
 var statsBox = document.getElementById('stats');
 var layersBox = document.getElementById('layers');
 var layerList = document.getElementById('layer-list');
@@ -405,7 +406,7 @@ async function splitLayers(colorTarget, minRegion, report) {
     lctx.putImageData(out, 0, 0);
     result.push({
       name: name, canvas: layerCanvas, count: fin2.count,
-      bbox: [bx, by, bw, bh], isBackground: isBg
+      bbox: [bx, by, bw, bh], isBackground: isBg, visible: true
     });
     if ((li & 7) === 7) {
       report(62 + Math.round(34 * li / list.length), 'Menyiapkan layer.');
@@ -418,7 +419,7 @@ async function splitLayers(colorTarget, minRegion, report) {
 
 // Satu PNG transparan berisi semua layer selain Latar.
 function buildCharacter() {
-  var parts = layers.filter(function (l) { return !l.isBackground; });
+  var parts = layers.filter(function (l) { return !l.isBackground && l.visible; });
   if (!parts.length) parts = layers;
   if (!parts.length) return null;
   var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
@@ -437,6 +438,20 @@ function buildCharacter() {
   return c;
 }
 
+// Pratinjau gabungan layer yang terlihat, pola panel layer editor.
+function updatePreview() {
+  if (!sourceCanvas || !layers.length) return;
+  previewCanvas.width = sourceCanvas.width;
+  previewCanvas.height = sourceCanvas.height;
+  var ctx = previewCanvas.getContext('2d');
+  layers.forEach(function (l) {
+    if (l.visible) ctx.drawImage(l.canvas, l.bbox[0], l.bbox[1]);
+  });
+  previewImg.hidden = true;
+  previewCanvas.hidden = false;
+  characterCanvas = buildCharacter();
+}
+
 function renderLayers() {
   layerList.innerHTML = '';
   layers.forEach(function (layer) {
@@ -450,6 +465,18 @@ function renderLayers() {
     tc.height = Math.max(1, Math.round(layer.bbox[3] * scale));
     tc.getContext('2d').drawImage(layer.canvas, 0, 0, tc.width, tc.height);
     thumb.appendChild(tc);
+    if (!layer.visible) row.className = 'layer off';
+    var eye = document.createElement('button');
+    eye.className = 'eye';
+    eye.type = 'button';
+    eye.textContent = layer.visible ? 'Tampil' : 'Sembunyi';
+    eye.title = 'Tampilkan atau sembunyikan layer';
+    eye.addEventListener('click', function () {
+      layer.visible = !layer.visible;
+      renderLayers();
+      updatePreview();
+    });
+    thumb.appendChild(eye);
     var info = document.createElement('div');
     info.className = 'info';
     var nameEl = document.createElement('div');
@@ -522,6 +549,7 @@ async function runSplit() {
       characterCanvas = buildCharacter();
       hasSplit = true;
       renderLayers();
+      updatePreview();
       var seconds = ((performance.now() - started) / 1000).toFixed(1);
       say(layers.length + ' layer siap diunduh. ' + seconds + ' detik.');
       showToast(layers.length + ' layer siap.');
@@ -555,6 +583,8 @@ function loadFile(file) {
     sourceCanvas.getContext('2d', { willReadFrequently: true })
       .drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
     previewImg.src = url;
+    previewImg.hidden = false;
+    previewCanvas.hidden = true;
     previewBox.style.display = 'block';
     clearBtn.hidden = false;
     splitBtn.disabled = false;
@@ -680,7 +710,25 @@ clearBtn.addEventListener('click', function () {
 });
 splitBtn.addEventListener('click', runSplit);
 
+document.querySelectorAll('#presets button').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('#presets button').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    colorsInput.value = btn.dataset.colors;
+    detailInput.value = btn.dataset.detail;
+    document.getElementById('colors-out').textContent = colorsInput.value;
+    document.getElementById('detail-out').textContent = detailInput.value;
+    if (sourceCanvas && hasSplit) runSplit();
+  });
+});
+
 function onSlider() {
+  document.querySelectorAll('#presets button').forEach(function (b) {
+    b.classList.toggle('active',
+      b.dataset.colors === colorsInput.value &&
+      b.dataset.detail === detailInput.value);
+  });
   document.getElementById('colors-out').textContent = colorsInput.value;
   document.getElementById('detail-out').textContent = detailInput.value;
   if (!sourceCanvas || !hasSplit) return;
