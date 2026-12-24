@@ -11,8 +11,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 wasm-bindgen = "0.2"
-js-sys = "0.3"
 rdocx = { version = "0.17", default-features = false, features = ["system-fonts"] }
+# CT_P untuk paragraf footer (ContentFragment::paragraph): rdocx tidak
+# mengekspornya, jadi pakai rdocx-oxml langsung, versi sama persis
+# dengan yang dipakai rdocx 0.17.0.
+rdocx-oxml = "=0.17.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Bedah zip .docx untuk menyisip skeleton daftar isi (rdocx tidak

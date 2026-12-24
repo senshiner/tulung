@@ -27,7 +27,12 @@ Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembl
 | Tool | Status | Keterangan |
 | --- | --- | --- |
 | PDF | Siap dipakai | Gambar jadi satu PDF |
-| Doc Format | Siap dipakai | Rapikan format dokumen DOCX |
+| Gabung PDF | Siap dipakai | Beberapa PDF jadi satu file |
+| Pisah PDF | Siap dipakai | Rentang halaman jadi file terpisah |
+| Kompres PDF | Siap dipakai | Perkecil ukuran PDF |
+| Putar PDF | Siap dipakai | Putar halaman 90/180/270 derajat |
+| Atur Halaman | Siap dipakai | Urutkan dan hapus halaman PDF |
+| Doc Format | Siap dipakai | Format .docx otomatis sesuai pedoman dosen |
 | Trace SVG | Siap dipakai | Ubah gambar jadi vector |
 
 ## Mulai Cepat
@@ -41,7 +46,7 @@ cd tulung
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack
 
-# Build mesin WASM, lalu sajikan web/ secara statis
+# Build kedua mesin WASM, lalu sajikan web/ secara statis
 wasm-pack build --target web --out-dir ../../web/pkg-pdf crates/tulung-pdf
 wasm-pack build --target web --out-dir ../../web/pkg-docx crates/tulung-docx
 wasm-pack build --target web --out-dir ../../web/pkg-trace crates/tulung-trace
@@ -54,7 +59,7 @@ Buka http://localhost:8000 di browser.
 
 ```
 web/                  Shell web (HTML + CSS + JS, gaya neobrutalism)
-crates/tulung-pdf/     Mesin PDF, dikompilasi ke WebAssembly
+crates/tulung-pdf/     Mesin gambar ke PDF dan tool PDF, dikompilasi ke WebAssembly
 crates/tulung-docx/    Mesin Doc Format (.docx), dikompilasi ke WebAssembly
 crates/tulung-trace/   Mesin Trace SVG, dikompilasi ke WebAssembly
   src/lib.rs          Fungsi tiap tool, dipanggil shell lewat wasm-bindgen
