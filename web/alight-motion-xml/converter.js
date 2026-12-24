@@ -52,6 +52,33 @@
     return '#000000';
   }
 
+  // Nama warna Indonesia terdekat dari hex, untuk label layer yang rapi.
+  function colorName(hex) {
+    var r = parseInt(hex.slice(1, 3), 16);
+    var g = parseInt(hex.slice(3, 5), 16);
+    var b = parseInt(hex.slice(5, 7), 16);
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    if (max < 40) return 'Hitam';
+    if (min > 220) return 'Putih';
+    var d = max - min;
+    if (d < 22) return 'Abu';
+    // Kulit: terang, merah > hijau > biru, jarak merah-biru sedang.
+    if (r > 180 && g > 110 && r > g && g > b && r - b > 35 && r - b < 115) return 'Kulit';
+    var hue;
+    if (max === r) hue = ((g - b) / d) % 6;
+    else if (max === g) hue = (b - r) / d + 2;
+    else hue = (r - g) / d + 4;
+    hue = hue * 60;
+    if (hue < 0) hue += 360;
+    if (hue < 15 || hue >= 345) return max > 170 && g > 90 ? 'Pink' : 'Merah';
+    if (hue < 42) return max < 150 ? 'Cokelat' : 'Kuning';
+    if (hue < 72) return 'Kuning';
+    if (hue < 175) return 'Hijau';
+    if (hue < 252) return 'Biru';
+    if (hue < 322) return 'Ungu';
+    return 'Pink';
+  }
+
   // Path d -> subpath absolut. Segmen: {t:'M'|'L'|'C'|'Q', p:[...]}
   function parsePath(d) {
     var tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || [];
@@ -251,7 +278,7 @@
     var cx = svg.minX + svg.width / 2, cy = svg.minY + svg.height / 2;
     function tx(p) { return [(p[0] - cx) * scale, (p[1] - cy) * scale]; }
 
-    var layers = [], excludes = 0, colors = {};
+    var layers = [], excludes = 0, colors = {}, nameCount = {};
     svg.paths.forEach(function (path, pi) {
       colors[path.fill] = true;
       var subs = parsePath(path.d).map(function (sub) {
@@ -273,7 +300,9 @@
       });
       subs.forEach(function (s, si) {
         if (s.depth % 2 === 0) {
-          var layer = { label: 'Layer ' + (pi + 1) + '.' + (si + 1) + ' ' + path.fill,
+          var name = colorName(path.fill);
+          nameCount[name] = (nameCount[name] || 0) + 1;
+          var layer = { label: name + ' ' + nameCount[name],
                         fill: path.fill, main: s, holes: [] };
           s.layer = layer; made.push(layer); layers.push(layer);
         }
