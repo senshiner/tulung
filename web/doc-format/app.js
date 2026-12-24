@@ -29,7 +29,13 @@ const profileHeadingFontInput = document.getElementById('profile-heading-font');
 const shareProfileBtn = document.getElementById('share-profile-btn');
 const profileStatus = document.getElementById('profile-status');
 const scanSection = document.getElementById('scan-section');
-const scanSummary = document.getElementById('scan-summary');
+const scanFormat = document.getElementById('scan-format');
+const scanStats = document.getElementById('scan-stats');
+const scanGroups = document.getElementById('scan-groups');
+const scanFacts = document.getElementById('scan-facts');
+const scanNotes = document.getElementById('scan-notes');
+const scanNotesSummary = document.getElementById('scan-notes-summary');
+const noteList = document.getElementById('note-list');
 const issueList = document.getElementById('issue-list');
 const rulesList = document.getElementById('rules-list');
 const pageNumberingSection = document.getElementById('page-numbering-section');
@@ -44,6 +50,7 @@ const downloadLink = document.getElementById('download-link');
 const rescanResult = document.getElementById('rescan-result');
 const pageNumberWarning = document.getElementById('page-number-warning');
 const remainingList = document.getElementById('remaining-list');
+const remainingDetail = document.getElementById('remaining-detail');
 const compareSection = document.getElementById('compare-section');
 const compareBody = document.getElementById('compare-body');
 const textVerdict = document.getElementById('text-verdict');
@@ -436,27 +443,66 @@ function updateFixButton(report) {
 }
 
 function renderReport(report) {
-  scanSummary.innerHTML = `
-    <p><strong>Format:</strong> ${profileFromForm().name}</p>
-    <p><strong>Paragraf:</strong> ${report.paragraphs} &middot; <strong>Tabel:</strong> ${report.tables} &middot; <strong>Section:</strong> ${report.sections}</p>
-    <p><strong>Font isi:</strong> ${joinCounted(report.fonts)}</p>
-    <p><strong>Font heading:</strong> ${joinCounted(report.heading_fonts)}</p>
-    <p><strong>Ukuran isi:</strong> ${joinCounted(report.sizes)}</p>
-    <p><strong>Ukuran heading:</strong> ${joinCounted(report.heading_sizes)}</p>
-    <p><strong>Spasi:</strong> ${joinCounted(report.spacings)}</p>
-    <p><strong>Margin:</strong> ${report.margins_cm ? report.margins_cm.map((m) => m.toFixed(1).replace('.', ',')).join('-') : '-'} cm</p>
-    <p><strong>Daftar:</strong> ${listsLine(report.lists)}</p>
-  `;
-  issueList.innerHTML = '';
-  if (!report.issues.length) {
-    issueList.innerHTML = '<li>Tidak ada masalah. Dokumen sudah sesuai profil.</li>';
+  const problems = report.issues.filter((issue) => issue.kind !== 'info');
+  const notes = report.issues.filter((issue) => issue.kind === 'info');
+  const total = problems.reduce((sum, issue) => sum + issue.count, 0);
+  scanFormat.textContent = `Format: ${profileFromForm().name}`;
+  scanStats.innerHTML = '';
+  [[report.paragraphs, 'paragraf'], [report.tables, 'tabel'], [total, 'masalah']]
+    .forEach(([value, label]) => {
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+      const num = document.createElement('strong');
+      num.textContent = value;
+      const text = document.createElement('span');
+      text.textContent = label;
+      card.append(num, text);
+      scanStats.appendChild(card);
+    });
+  scanGroups.innerHTML = '';
+  if (!problems.length) {
+    const ok = document.createElement('p');
+    ok.className = 'scan-ok';
+    ok.textContent = 'Tidak ada masalah. Dokumen sudah sesuai profil.';
+    scanGroups.appendChild(ok);
   } else {
-    report.issues.forEach((issue) => {
-      const item = document.createElement('li');
-      item.textContent = issue.kind === 'info' ? `Catatan: ${issue.message}` : issue.message;
-      issueList.appendChild(item);
+    RULE_GROUPS.forEach(({ key, label }) => {
+      const found = problems
+        .filter((issue) => issue.group === key)
+        .reduce((sum, issue) => sum + issue.count, 0);
+      if (!found) return;
+      const row = document.createElement('div');
+      row.className = 'group-row';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = found;
+      row.append(name, count);
+      scanGroups.appendChild(row);
     });
   }
+  scanFacts.innerHTML = '';
+  summaryLines(report).concat([`Daftar: ${listsLine(report.lists)}`])
+    .forEach((line) => {
+      const row = document.createElement('p');
+      row.textContent = line;
+      scanFacts.appendChild(row);
+    });
+  issueList.innerHTML = '';
+  problems.forEach((issue) => {
+    const item = document.createElement('li');
+    item.textContent = issue.message;
+    issueList.appendChild(item);
+  });
+  noteList.innerHTML = '';
+  notes.forEach((issue) => {
+    const item = document.createElement('li');
+    item.textContent = issue.message;
+    noteList.appendChild(item);
+  });
+  scanNotesSummary.textContent = `Catatan (${notes.length})`;
+  scanNotes.style.display = notes.length ? 'block' : 'none';
   renderRules(report);
   updateFixButton(report);
 }
@@ -592,6 +638,7 @@ fixBtn.addEventListener('click', async () => {
       item.textContent = issue.kind === 'info' ? `Catatan: ${issue.message}` : issue.message;
       remainingList.appendChild(item);
     });
+    remainingDetail.style.display = report.issues.length ? 'block' : 'none';
     // Banding sebelum/sesudah: ringkasan format + bukti teks isi tidak berubah.
     if (lastReport) renderCompare(lastReport, report);
     const textAfter = docx_text(fixedBytes);

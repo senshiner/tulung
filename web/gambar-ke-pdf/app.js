@@ -1,4 +1,4 @@
-// Gambar ke PDF: shell web untuk tulung-pdf (WASM).
+// Image to PDF: shell web untuk tulung-pdf (WASM).
 // Alur: baca file sebagai byte -> kirim ke images_to_pdf() di WASM
 // -> terima byte PDF -> unduh + pratinjau. Tidak ada server.
 //

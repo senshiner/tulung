@@ -1,4 +1,4 @@
-// Atur Halaman: shell web untuk tulung-pdf (WASM).
+// Organize Pages: shell web untuk tulung-pdf (WASM).
 // Alur: baca file sebagai byte -> kirim ke atur_halaman() di WASM
 // beserta urutan halaman akhir -> terima byte PDF hasil -> unduh +
 // pratinjau. Tidak ada server.
