@@ -95,7 +95,7 @@ convertBtn.addEventListener('click', async () => {
       resultUrls.push(url);
       const row = document.createElement('p');
       row.innerHTML = `
-        <a class="brutal-border brutal-btn" href="${url}" download="tulung-pisah-${index + 1}.pdf" style="display:inline-block; padding:8px 14px; background:#ff3366; color:#fff; font-weight:700; text-decoration:none;">Unduh bagian ${index + 1}</a>
+        <a class="brutal-border brutal-btn" href="${url}" download="tulung-pisah-${index + 1}.pdf" style="display:inline-block; padding:8px 14px; background:#6C4CF1; color:#fff; font-weight:700; text-decoration:none;">Unduh bagian ${index + 1}</a>
         <span style="font-weight:700; margin-left:12px;">${formatSize(bytes.length)}</span>
       `;
       resultList.appendChild(row);
