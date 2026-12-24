@@ -1,8 +1,9 @@
 // Doc Format: shell web untuk tulung-docx (WASM).
-// Alur: baca .docx sebagai byte -> pindai dengan scan_docx() di WASM
-// -> tampilkan daftar masalah -> perbaiki dengan fix_docx() -> unduh
-// + pindai ulang hasil perbaikan. Tidak ada server; isi dokumen
-// tidak berubah, hanya formatnya.
+// Alur: baca .docx sebagai byte -> pindai dengan scan_docx_profile() di WASM
+// -> tampilkan daftar masalah -> perbaiki dengan fix_docx_profile() -> unduh
+// + pindai ulang hasil perbaikan. Tidak ada server; teks isi
+// tidak berubah, hanya formatnya. Daftar isi, tabel, dan gambar
+// dibuat atau dibangun ulang bila perlu.
 //
 // WASM dimuat dinamis di dalam handler, bukan import statis di atas:
 // kalau modul WASM gagal dimuat, pemilih dokumen tetap jalan dan
@@ -15,6 +16,7 @@ const fileNameEl = document.getElementById('file-name');
 const fileSizeEl = document.getElementById('file-size');
 const removeFileBtn = document.getElementById('remove-file');
 const profileSection = document.getElementById('profile-section');
+const presetSelect = document.getElementById('preset-select');
 const profileNameInput = document.getElementById('profile-name');
 const profileFontInput = document.getElementById('profile-font');
 const profileSizeInput = document.getElementById('profile-size');
@@ -29,6 +31,10 @@ const profileStatus = document.getElementById('profile-status');
 const scanSection = document.getElementById('scan-section');
 const scanSummary = document.getElementById('scan-summary');
 const issueList = document.getElementById('issue-list');
+const rulesList = document.getElementById('rules-list');
+const pageNumberingSection = document.getElementById('page-numbering-section');
+const coverEndSelect = document.getElementById('cover-end-select');
+const contentStartSelect = document.getElementById('content-start-select');
 const fixBtn = document.getElementById('fix-btn');
 const loadingEl = document.getElementById('loading');
 const errorEl = document.getElementById('error');
@@ -44,6 +50,35 @@ const textVerdict = document.getElementById('text-verdict');
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+// Kelompok aturan di daftar centang "Aturan yang diterapkan", sesuai
+// kelompok temuan (group) dari laporan pindai WASM. Penomoran halaman
+// tidak punya temuan pindai: ia opt-in (tidak dicentang di awal) dan
+// butuh dua batas yang dipilih pengguna (lihat pemilih batas).
+const RULE_GROUPS = [
+  { key: 'margins', label: 'Margin halaman' },
+  { key: 'font', label: 'Jenis font' },
+  { key: 'size', label: 'Ukuran teks' },
+  { key: 'spacing', label: 'Spasi baris' },
+  { key: 'indent', label: 'Indentasi' },
+  { key: 'alignment', label: 'Perataan' },
+  { key: 'headings', label: 'Heading BAB & subbab' },
+  { key: 'paragraph_spacing', label: 'Jarak antarparagraf' },
+  { key: 'page_numbering', label: 'Penomoran halaman' },
+  { key: 'lists', label: 'Daftar isi' },
+];
+
+// Pilihan aturan pengguna; semua dicentang secara default dan tetap
+// dipertahankan antar pindai ulang. Penomoran halaman pengecualian:
+// tidak dicentang di awal karena butuh batas yang dipilih pengguna.
+const ruleSelection = {};
+RULE_GROUPS.forEach(({ key }) => { ruleSelection[key] = true; });
+ruleSelection.page_numbering = false;
+
+// Batas penomoran halaman: indeks paragraf (urutan doc.paragraphs)
+// terakhir sampul dan pertama isi. null = belum dipilih.
+let pageBounds = { coverEnd: null, contentStart: null };
+let wasmSupportsPageNumbering = false;
+
 let docFile = null; // { name, data: Uint8Array }
 let wasmPromise = null;
 let docUrl = null;
@@ -55,6 +90,7 @@ function loadWasm() {
   if (!wasmPromise) {
     wasmPromise = import('../pkg-docx/tulung_docx.js').then(async (mod) => {
       await mod.default();
+      wasmSupportsPageNumbering = typeof mod.docx_paragraphs === 'function';
       return mod;
     });
   }
@@ -142,14 +178,17 @@ function profileFromHash() {
 
 async function initProfileForm() {
   try {
-    const { default_profile } = await loadWasm();
-    const defaults = JSON.parse(default_profile());
+    const wasm = await loadWasm();
     const shared = profileFromHash();
     if (shared) {
       fillProfileForm(shared);
+      presetSelect.value = 'kustom';
       profileStatus.textContent = `Profil dari link: ${shared.name}.`;
+    } else if (typeof wasm.preset_profile === 'function') {
+      fillProfileForm(JSON.parse(wasm.preset_profile('umum')));
+      presetSelect.value = 'umum';
     } else {
-      fillProfileForm(defaults);
+      fillProfileForm(JSON.parse(wasm.default_profile()));
     }
   } catch {
     // Formulir tetap bisa dipakai tanpa WASM; angka default ditulis
@@ -157,8 +196,24 @@ async function initProfileForm() {
   }
 }
 
+// Memilih preset mengisi formulir dengan nilai preset itu. Mengubah
+// kolom sendiri sesudahnya mengubah pilihan jadi "Profil kustom"
+// (lihat pendengar input di bawah).
+presetSelect.addEventListener('change', async () => {
+  const name = presetSelect.value;
+  if (name === 'kustom') return;
+  try {
+    const wasm = await loadWasm();
+    if (typeof wasm.preset_profile !== 'function') return;
+    fillProfileForm(JSON.parse(wasm.preset_profile(name)));
+    if (docFile) scanDocument();
+  } catch {
+    showError('Gagal memuat preset. Coba muat ulang halaman.');
+  }
+});
+
 // Format yang dipakai pindai dan perbaikan selalu dibaca dari kolom
-// formulir saat itu juga: tidak ada mode standar terpisah.
+// formulir saat itu juga.
 async function scanActive(bytes) {
   const wasm = await loadWasm();
   return JSON.parse(wasm.scan_docx_profile(bytes, JSON.stringify(profileFromForm())));
@@ -166,28 +221,99 @@ async function scanActive(bytes) {
 
 async function fixActive(bytes) {
   const wasm = await loadWasm();
-  return wasm.fix_docx_profile(bytes, JSON.stringify(profileFromForm()));
+  const profileJson = JSON.stringify(profileFromForm());
+  // Mesin baru menerima pilihan aturan; mesin lama (WASM belum
+  // diperbarui) jatuh ke perbaikan penuh seperti sebelumnya.
+  if (typeof wasm.fix_docx_profile_rules === 'function') {
+    const rules = { ...ruleSelection };
+    if (rules.page_numbering && boundsValid()) {
+      rules.page_bounds = {
+        cover_end: pageBounds.coverEnd,
+        content_start: pageBounds.contentStart,
+      };
+    }
+    return wasm.fix_docx_profile_rules(bytes, profileJson, JSON.stringify(rules));
+  }
+  return wasm.fix_docx_profile(bytes, profileJson);
 }
+
+// Batas penomoran valid: keduanya dipilih dan akhir sampul
+// benar-benar sebelum awal isi.
+function boundsValid() {
+  return pageBounds.coverEnd != null && pageBounds.contentStart != null
+    && pageBounds.coverEnd < pageBounds.contentStart;
+}
+
+// Isi kedua pemilih batas dengan daftar paragraf dokumen.
+// Pilihan lama dipertahankan bila indeksnya masih ada.
+function fillBoundarySelects(paragraphs) {
+  [coverEndSelect, contentStartSelect].forEach((select) => {
+    const prev = select.value;
+    select.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = '— pilih paragraf —';
+    select.appendChild(placeholder);
+    paragraphs.forEach(({ index, text }) => {
+      const opt = document.createElement('option');
+      opt.value = String(index);
+      const snippet = (text.trim() || '(paragraf kosong)').slice(0, 60);
+      opt.textContent = `${index + 1}. ${snippet}`;
+      select.appendChild(opt);
+    });
+    if (prev !== '' && Number(prev) < paragraphs.length) select.value = prev;
+  });
+}
+
+// Muat daftar paragraf untuk pemilih batas (butuh WASM baru).
+// Gagal dimuat bukan fatal: penomoran akan ditolak dengan pesan
+// yang jelas bila dicentang tanpa batas.
+async function loadPageParagraphs() {
+  if (!docFile || !wasmSupportsPageNumbering) return;
+  try {
+    const wasm = await loadWasm();
+    if (typeof wasm.docx_paragraphs !== 'function') return;
+    fillBoundarySelects(JSON.parse(wasm.docx_paragraphs(docFile.data)));
+  } catch {
+    // Pemilih batas tetap kosong.
+  }
+}
+
+function onBoundaryChange() {
+  pageBounds = {
+    coverEnd: coverEndSelect.value === '' ? null : Number(coverEndSelect.value),
+    contentStart: contentStartSelect.value === '' ? null : Number(contentStartSelect.value),
+  };
+  renderRules(lastReport);
+  updateFixButton();
+}
+
+coverEndSelect.addEventListener('change', onBoundaryChange);
+contentStartSelect.addEventListener('change', onBoundaryChange);
 
 shareProfileBtn.addEventListener('click', async () => {
   const profile = profileFromForm();
   const url = `${window.location.origin}${window.location.pathname}#profil=${toBase64Url(profile)}`;
   try {
     await navigator.clipboard.writeText(url);
-    profileStatus.textContent = 'Link profil disalin. Bagikan ke seangkatan, mereka langsung pakai format ini.';
+    profileStatus.textContent = 'Link profil disalin.';
   } catch {
     window.location.hash = `profil=${toBase64Url(profile)}`;
     profileStatus.textContent = 'Salin link dari address bar browser.';
   }
 });
 
-// Ubah kolom -> pindai ulang otomatis (debounce) bila dokumen sudah ada.
+// Ubah kolom -> pilihan preset jadi "Profil kustom" dan pindai ulang
+// otomatis (debounce) bila dokumen sudah ada. Pengisian formulir oleh
+// kode (preset / link profil) tidak memicu event input, jadi tidak
+// ikut mengubah pilihan preset.
 [
   profileNameInput, profileFontInput, profileSizeInput, profileSpacingInput,
   profileMarginTopInput, profileMarginRightInput, profileMarginBottomInput,
   profileMarginLeftInput, profileHeadingFontInput,
 ].forEach((input) => {
   const rescan = () => {
+    presetSelect.value = 'kustom';
     if (!docFile) return;
     clearTimeout(rescanTimer);
     rescanTimer = setTimeout(scanDocument, 400);
@@ -222,8 +348,10 @@ function summaryLines(report) {
     ? report.margins_cm.map((m) => m.toFixed(1).replace('.', ',')).join('-')
     : '-';
   return [
-    `Font: ${joinCounted(report.fonts)}`,
-    `Ukuran: ${joinCounted(report.sizes)}`,
+    `Font isi: ${joinCounted(report.fonts)}`,
+    `Font heading: ${joinCounted(report.heading_fonts)}`,
+    `Ukuran isi: ${joinCounted(report.sizes)}`,
+    `Ukuran heading: ${joinCounted(report.heading_sizes)}`,
     `Spasi: ${joinCounted(report.spacings)}`,
     `Margin: ${margins} cm`,
   ];
@@ -242,18 +370,84 @@ function listsLine(lists) {
   return parts.join(' · ');
 }
 
+// Daftar centang aturan: satu baris per kelompok, dengan status dari
+// laporan pindai terakhir (jumlah temuan kelompok itu, atau "Sesuai").
+// Penomoran halaman tidak punya temuan: statusnya kesiapan batas.
+// Tanpa WASM baru, baris penomoran disembunyikan (fitur belum ada).
+function renderRules(report) {
+  const current = report || lastReport || { issues: [] };
+  rulesList.innerHTML = '';
+  RULE_GROUPS.forEach(({ key, label }) => {
+    if (key === 'page_numbering' && !wasmSupportsPageNumbering) return;
+    const row = document.createElement('p');
+    row.style.margin = '6px 0';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = ruleSelection[key];
+    checkbox.addEventListener('change', () => {
+      ruleSelection[key] = checkbox.checked;
+      if (key === 'page_numbering') {
+        pageNumberingSection.style.display = checkbox.checked ? 'block' : 'none';
+      }
+      updateFixButton();
+    });
+    const labelEl = document.createElement('label');
+    labelEl.style.fontWeight = '700';
+    labelEl.appendChild(checkbox);
+    labelEl.appendChild(document.createTextNode(` ${label} `));
+    const status = document.createElement('span');
+    if (key === 'page_numbering') {
+      if (pageBounds.coverEnd == null || pageBounds.contentStart == null) {
+        status.textContent = '(pilih batas)';
+      } else if (!boundsValid()) {
+        status.textContent = '(batas tidak valid)';
+      } else {
+        status.textContent = '(siap)';
+      }
+    } else {
+      const found = current.issues
+        .filter((issue) => issue.kind !== 'info' && issue.group === key)
+        .reduce((sum, issue) => sum + issue.count, 0);
+      status.textContent = found > 0 ? `(${found} temuan)` : '(sesuai)';
+    }
+    row.appendChild(labelEl);
+    row.appendChild(status);
+    rulesList.appendChild(row);
+  });
+  pageNumberingSection.style.display = ruleSelection.page_numbering ? 'block' : 'none';
+}
+
+// Tombol perbaiki aktif bila masih ada temuan di kelompok yang
+// dicentang, atau penomoran halaman siap diterapkan. Bila penomoran
+// dicentang tapi batasnya belum valid, tombol tetap mati: perbaikan
+// tanpa batas pasti ditolak mesin, jadi jangan biarkan diklik.
+function updateFixButton(report) {
+  const current = report || lastReport;
+  if (!current) {
+    fixBtn.disabled = true;
+    return;
+  }
+  const hasFindings = current.issues.some(
+    (issue) => issue.kind !== 'info' && ruleSelection[issue.group],
+  );
+  const numberingReady = ruleSelection.page_numbering && boundsValid();
+  const numberingBlocked = ruleSelection.page_numbering && !numberingReady;
+  fixBtn.disabled = numberingBlocked || (!hasFindings && !numberingReady);
+}
+
 function renderReport(report) {
   scanSummary.innerHTML = `
     <p><strong>Format:</strong> ${profileFromForm().name}</p>
     <p><strong>Paragraf:</strong> ${report.paragraphs} &middot; <strong>Tabel:</strong> ${report.tables} &middot; <strong>Section:</strong> ${report.sections}</p>
-    <p><strong>Font:</strong> ${joinCounted(report.fonts)}</p>
-    <p><strong>Ukuran:</strong> ${joinCounted(report.sizes)}</p>
+    <p><strong>Font isi:</strong> ${joinCounted(report.fonts)}</p>
+    <p><strong>Font heading:</strong> ${joinCounted(report.heading_fonts)}</p>
+    <p><strong>Ukuran isi:</strong> ${joinCounted(report.sizes)}</p>
+    <p><strong>Ukuran heading:</strong> ${joinCounted(report.heading_sizes)}</p>
     <p><strong>Spasi:</strong> ${joinCounted(report.spacings)}</p>
     <p><strong>Margin:</strong> ${report.margins_cm ? report.margins_cm.map((m) => m.toFixed(1).replace('.', ',')).join('-') : '-'} cm</p>
     <p><strong>Daftar:</strong> ${listsLine(report.lists)}</p>
   `;
   issueList.innerHTML = '';
-  const actionable = report.issues.filter((issue) => issue.kind !== 'info');
   if (!report.issues.length) {
     issueList.innerHTML = '<li>Tidak ada masalah. Dokumen sudah sesuai profil.</li>';
   } else {
@@ -263,7 +457,8 @@ function renderReport(report) {
       issueList.appendChild(item);
     });
   }
-  fixBtn.disabled = actionable.length === 0;
+  renderRules(report);
+  updateFixButton(report);
 }
 
 function renderCompare(before, after) {
@@ -291,10 +486,11 @@ async function scanDocument() {
     if (fixing) return;
     lastReport = report;
     renderReport(report);
+    loadPageParagraphs();
     scanSection.style.display = 'block';
     resultSection.style.display = 'none';
   } catch (error) {
-    showError(`Gagal memindai dokumen: ${error}. Coba muat ulang halaman.`);
+    showError(`Gagal memindai dokumen: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
   } finally {
     loadingEl.style.display = 'none';
   }
@@ -315,6 +511,10 @@ async function addFile(fileList) {
   }
   const buffer = await file.arrayBuffer();
   docFile = { name: file.name, data: new Uint8Array(buffer) };
+  // Dokumen baru: batas penomoran dokumen lama tidak berlaku lagi.
+  pageBounds = { coverEnd: null, contentStart: null };
+  coverEndSelect.value = '';
+  contentStartSelect.value = '';
   fileNameEl.textContent = file.name;
   fileSizeEl.textContent = `(${formatSize(file.size)})`;
   filenameInput.value = file.name.replace(/\.docx$/i, '') + '-rapi';
@@ -345,6 +545,14 @@ removeFileBtn.addEventListener('click', () => {
   scanSection.style.display = 'none';
   resultSection.style.display = 'none';
   fixBtn.disabled = true;
+});
+
+// Nama file bisa diubah setelah dokumen jadi: perbarui nama unduhan
+// langsung, tanpa harus memperbaiki ulang.
+filenameInput.addEventListener('input', () => {
+  if (!docUrl) return;
+  const name = (filenameInput.value.trim() || 'dokumen-rapi').replace(/[\\/:*?"<>|]/g, '-');
+  downloadLink.download = `${name}.docx`;
 });
 
 fixBtn.addEventListener('click', async () => {
@@ -384,19 +592,21 @@ fixBtn.addEventListener('click', async () => {
       item.textContent = issue.kind === 'info' ? `Catatan: ${issue.message}` : issue.message;
       remainingList.appendChild(item);
     });
-    // Banding sebelum/sesudah: ringkasan format + bukti isi tidak berubah.
+    // Banding sebelum/sesudah: ringkasan format + bukti teks isi tidak berubah.
     if (lastReport) renderCompare(lastReport, report);
     const textAfter = docx_text(fixedBytes);
+    // Teks isi identik kata per kata; daftar isi, tabel, dan gambar
+    // dibuat atau dibangun ulang bila ada (bukan bagian dari teks isi).
     textVerdict.textContent = textBefore === textAfter
-      ? 'Isi identik kata per kata: teks sebelum dan sesudah perbaikan sama.'
+      ? 'Teks isi identik kata per kata.' + (ruleSelection.lists ? ' Daftar isi, tabel, dan gambar dibuat atau dibangun ulang bila ada.' : '')
       : 'Perhatian: teks dokumen berubah saat perbaikan. Periksa hasil unduhan.';
     // Tampilkan hasil pindai ulang sebagai laporan saat ini.
     renderReport(report);
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
-    showError(`Gagal memperbaiki dokumen: ${error}. Coba muat ulang halaman.`);
-    fixBtn.disabled = false;
+    showError(`Gagal memperbaiki dokumen: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
+    updateFixButton();
   } finally {
     fixing = false;
     loadingEl.style.display = 'none';
