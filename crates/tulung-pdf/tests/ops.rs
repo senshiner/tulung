@@ -182,6 +182,14 @@ fn atur_tanpa_urutan_ditolak() {
 /// PDF satu halaman berisi gambar RGB 200x200 piksel acak yang
 /// disimpan mentah (tanpa filter), dibuat langsung dengan lopdf.
 fn pdf_with_raw_image() -> Vec<u8> {
+    pdf_with_image(false)
+}
+
+fn pdf_with_jpeg_image() -> Vec<u8> {
+    pdf_with_image(true)
+}
+
+fn pdf_with_image(as_jpeg: bool) -> Vec<u8> {
     let (width, height) = (200u32, 200u32);
     let mut samples = Vec::with_capacity((width * height * 3) as usize);
     let mut state = 0x1234_5678u32;
@@ -197,7 +205,19 @@ fn pdf_with_raw_image() -> Vec<u8> {
     image_dict.set("Height", Object::Integer(height as i64));
     image_dict.set("ColorSpace", Object::Name(b"DeviceRGB".to_vec()));
     image_dict.set("BitsPerComponent", Object::Integer(8));
-    let image_id: ObjectId = doc.add_object(Object::Stream(Stream::new(image_dict, samples)));
+    let content = if as_jpeg {
+        image_dict.set("Filter", Object::Name(b"DCTDecode".to_vec()));
+        let img = image::RgbImage::from_raw(width, height, samples).unwrap();
+        let mut jpeg = Vec::new();
+        img.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+            &mut jpeg, 95,
+        ))
+        .unwrap();
+        jpeg
+    } else {
+        samples
+    };
+    let image_id: ObjectId = doc.add_object(Object::Stream(Stream::new(image_dict, content)));
     let content_id: ObjectId = doc.add_object(Object::Stream(Stream::new(
         Dictionary::new(),
         b"q 200 0 0 200 0 0 cm /Im1 Do Q".to_vec(),
@@ -244,6 +264,24 @@ fn kompres_memperkecil_pdf_bergambar_mentah() {
     let compressed = compress_pdf(&pdf).unwrap();
     println!(
         "kompres gambar mentah: {} -> {} byte",
+        pdf.len(),
+        compressed.len()
+    );
+    assert_eq!(page_count(&compressed), 1);
+    assert!(
+        compressed.len() < pdf.len(),
+        "hasil kompres {} tidak lebih kecil dari asal {}",
+        compressed.len(),
+        pdf.len()
+    );
+}
+
+#[test]
+fn kompres_memperkecil_pdf_bergambar_jpeg() {
+    let pdf = pdf_with_jpeg_image();
+    let compressed = compress_pdf(&pdf).unwrap();
+    println!(
+        "kompres gambar jpeg: {} -> {} byte",
         pdf.len(),
         compressed.len()
     );
