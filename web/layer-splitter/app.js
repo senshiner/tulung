@@ -21,7 +21,7 @@ var progressBar = document.getElementById('progress-bar');
 
 var MAX_SOURCE_SIDE = 2048;   // ukuran PNG hasil
 var MAX_ANALYSIS_SIDE = 1024; // ukuran analisis wilayah, mask dinaikkan lagi
-var MAX_LAYERS = 160;         // wilayah terkecil digabung sampai batas ini
+var MAX_LAYERS = 32;          // wilayah terkecil digabung sampai batas ini
 
 var sourceCanvas = null;
 var baseName = 'gambar';
@@ -445,7 +445,7 @@ function renderLayers() {
     var thumb = document.createElement('div');
     thumb.className = 'thumb';
     var tc = document.createElement('canvas');
-    var scale = Math.min(56 / layer.bbox[2], 56 / layer.bbox[3], 1);
+    var scale = Math.min(160 / layer.bbox[2], 84 / layer.bbox[3], 1);
     tc.width = Math.max(1, Math.round(layer.bbox[2] * scale));
     tc.height = Math.max(1, Math.round(layer.bbox[3] * scale));
     tc.getContext('2d').drawImage(layer.canvas, 0, 0, tc.width, tc.height);
@@ -457,10 +457,17 @@ function renderLayers() {
     nameEl.textContent = layer.name;
     var meta = document.createElement('div');
     meta.className = 'meta';
-    meta.textContent = layer.bbox[2] + '×' + layer.bbox[3] + ' PNG · posisi ' +
-      layer.bbox[0] + ',' + layer.bbox[1];
+    meta.textContent = layer.bbox[2] + '×' + layer.bbox[3] + ' PNG';
+    var detail = document.createElement('details');
+    var summary = document.createElement('summary');
+    summary.textContent = 'Detail';
+    var pos = document.createElement('div');
+    pos.textContent = 'Posisi ' + layer.bbox[0] + ',' + layer.bbox[1];
+    detail.appendChild(summary);
+    detail.appendChild(pos);
     info.appendChild(nameEl);
     info.appendChild(meta);
+    info.appendChild(detail);
     var btn = document.createElement('button');
     btn.className = 'ghost';
     btn.type = 'button';
