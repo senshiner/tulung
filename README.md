@@ -1,7 +1,7 @@
 <h1 align="center">Tulung</h1>
 
 <p align="center"><strong>Alat pembantu open source.</strong></p>
-<p align="center">PDF, Doc Format, Trace SVG.<br>Tanpa daftar, tanpa install. Semua proses jalan di browser.</p>
+<p align="center">PDF, Doc Format, Trace SVG, Alight Motion XML, Ekstrak PSD.<br>Tanpa daftar, tanpa install. Semua proses jalan di browser.</p>
 
 <p align="center">
   <a href="https://github.com/senshiner/tulung/actions/workflows/ci.yml"><img src="https://github.com/senshiner/tulung/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -34,6 +34,8 @@ Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembl
 | Organize Pages | Siap dipakai | Urutkan dan hapus halaman PDF |
 | Doc Format | Siap dipakai | Format .docx otomatis sesuai pedoman dosen |
 | Trace SVG | Siap dipakai | Ubah gambar jadi vector |
+| Alight Motion XML | Siap dipakai | SVG jadi layer siap edit |
+| Ekstrak PSD | Siap dipakai | Tiap layer PSD jadi PNG transparan |
 
 ## Mulai Cepat
 
