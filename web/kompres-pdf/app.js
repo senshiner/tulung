@@ -81,7 +81,7 @@ dropArea.addEventListener('drop', (event) => {
 });
 
 function outputName() {
-  return (filenameInput.value.trim() || 'tulung-kompres-pdf')
+  return (filenameInput.value.trim() || 'tulung-compressed')
     .replace(/[\\/:*?"<>|]/g, '-');
 }
 

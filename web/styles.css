@@ -115,3 +115,44 @@ input[type="checkbox"]{accent-color:var(--accent);width:18px;height:18px;vertica
 .scan-facts{margin-top:10px;display:grid;gap:6px;font-size:14px}
 .scan-facts p{margin:0}
 .issue-list{margin:12px 0 4px;padding-left:20px;display:grid;gap:6px;font-size:14px}
+
+/* Tool PDF: pilihan visual, grid halaman, hasil daftar file. */
+#file-info,.file-name{overflow-wrap:anywhere;word-break:break-word}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.mode-card{display:block;border:1.5px solid var(--line);border-radius:14px;
+  padding:14px 12px;cursor:pointer;background:var(--surface);
+  transition:border-color .12s ease,background .12s ease,transform .12s ease}
+.mode-card:active{transform:scale(.985)}
+.mode-card input{accent-color:var(--accent);width:18px;height:18px;vertical-align:-3px}
+.mode-card strong{display:block;font-size:15px;margin-top:6px}
+.mode-card span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.mode-card.selected{border-color:var(--accent);background:#efeaff}
+.hint-line{font-size:13px;color:var(--muted);margin:8px 0 0}
+.page-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.page-card{border:1.5px solid var(--line);border-radius:14px;background:var(--bg);
+  padding:12px 6px 8px;text-align:center;transition:transform .12s ease}
+.page-card .page-num{display:block;font-size:26px;font-weight:800;line-height:1.1}
+.page-card .page-pos{display:block;font-size:12px;color:var(--muted);margin:2px 0 8px}
+.page-card .page-actions{display:flex;justify-content:center;gap:4px}
+.page-card .page-actions button{flex:1;max-width:30px;height:30px;padding:0;border:1.5px solid var(--line);
+  background:var(--surface);border-radius:8px;font-weight:700;cursor:pointer;font:inherit}
+.page-card .page-actions button:active{transform:scale(.94)}
+.page-card .page-actions button:disabled{opacity:.35;cursor:not-allowed}
+.page-card .page-actions .page-del{color:var(--err)}
+.result-list{display:grid;gap:8px;margin-top:12px}
+.result-file{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);
+  border-radius:12px;padding:10px 12px}
+.result-file .file-name{flex:1;font-weight:600;font-size:14px;min-width:0}
+.result-file .file-size{font-size:13px;color:var(--muted);white-space:nowrap}
+.result-file a{padding:7px 14px;background:var(--accent);color:#fff;font-weight:700;
+  font-size:14px;text-decoration:none;border-radius:999px;white-space:nowrap}
+.result-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.result-summary .chip{background:var(--bg);border:1.5px solid var(--line);
+  border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
+.download-btn{display:inline-block;padding:10px 20px;background:var(--accent);color:#fff;
+  font-weight:700;text-decoration:none;border:2.5px solid var(--ink);border-radius:999px;
+  box-shadow:4px 4px 0 var(--ink)}
+.download-btn:active{transform:scale(.985);box-shadow:2px 2px 0 var(--ink)}
+.ghost-btn{padding:8px 16px;font:inherit;font-weight:700;background:var(--surface);
+  border:1.5px solid var(--line);border-radius:999px;cursor:pointer}
+.ghost-btn:active{transform:scale(.97)}

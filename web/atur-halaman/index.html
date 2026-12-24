@@ -42,31 +42,38 @@
       <div id="file-section" style="display:none; margin-top:24px;">
         <h2>File</h2>
         <p id="file-info" style="font-weight:700;"></p>
-        <div class="option-group">
-          <p class="option-label">Urutan halaman akhir</p>
-          <input id="order" type="text" placeholder="3,1,2" style="width:100%; padding:10px; font-weight:700; border:1.5px solid #ddd3c2; box-sizing:border-box;">
-          <p style="margin:8px 0 0;">Contoh: 3,1,2 menukar halaman pertama dan ketiga. Rentang boleh dipakai (2-4), nomor boleh diulang, halaman yang tidak ditulis dibuang.</p>
-        </div>
+        <p class="hint-line">Geser urutan, hapus yang tidak perlu.</p>
+        <div id="page-grid" class="page-grid"></div>
+        <p style="margin-top:14px;">
+          <button id="reset-pages" class="ghost-btn" type="button">Reset</button>
+          <span id="page-summary" style="font-weight:700; margin-left:10px;"></span>
+        </p>
+        <details class="scan-detail">
+          <summary>Detail</summary>
+          <div class="option-group">
+            <p class="option-label">Urutan halaman</p>
+            <input id="order" type="text" placeholder="3,1,2" style="width:100%; padding:10px; font-weight:700; border:1.5px solid #ddd3c2; box-sizing:border-box;">
+            <p class="hint-line">Contoh: 3,1,2. Rentang 2-4 boleh.</p>
+          </div>
+        </details>
       </div>
     </section>
 
     <section class="section brutal-border" style="text-align:center;">
-      <button id="convert-btn" class="brutal-border brutal-btn convert-btn" disabled>ATUR HALAMAN</button>
+      <button id="convert-btn" class="brutal-border brutal-btn convert-btn" disabled>Organize Pages</button>
       <p id="loading" style="display:none; font-weight:700; margin-top:16px;">Mengatur halaman...</p>
     </section>
 
     <section id="result-section" class="section brutal-border" style="display:none;">
       <h2>PDF siap</h2>
+      <div id="result-summary" class="result-summary"></div>
       <p class="result-row">
         <label style="font-weight:700;">Nama file:</label>
-        <input id="filename" type="text" value="tulung-atur-halaman"> <strong>.pdf</strong>
+        <input id="filename" type="text" value="tulung-organized"> <strong>.pdf</strong>
       </p>
       <p>
-        <a id="download-link" class="brutal-border brutal-btn" style="display:inline-block; padding:10px 18px; background:#6C4CF1; color:#fff; font-weight:700; text-decoration:none;">Unduh PDF</a>
+        <a id="download-link" class="download-btn">Download PDF</a>
       </p>
-      <div style="overflow:auto; background:#F4EFE5; padding:12px; border-radius:14px;">
-        <iframe id="pdf-preview" width="100%" style="border:1.5px solid #ddd3c2;"></iframe>
-      </div>
     </section>
     <footer>
     <p>&copy; 2026 Tulung &middot; Lisensi MIT &middot; <a href="https://github.com/senshiner/tulung">GitHub</a></p>
