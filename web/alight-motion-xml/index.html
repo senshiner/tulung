@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alight Motion XML — Tulung</title>
+<style>
+  :root{--cream:#F4EFE5;--ink:#17151F;--purple:#6C4CF1;--muted:#6f6a7d;--line:#ddd3c2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15.5px}
+  header{display:flex;align-items:center;gap:10px;padding:16px 20px;max-width:560px;margin:0 auto}
+  header .logo{font-weight:800;letter-spacing:.14em}
+  main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+  .back{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;
+        padding:7px 16px;color:var(--ink);text-decoration:none;font-weight:600}
+  .work{background:var(--ink);color:#f4f1fa;border-radius:24px;padding:22px 18px;margin-top:14px}
+  .eyebrow{color:#b7a8f5;font-size:12px;font-weight:700;letter-spacing:.16em;margin:0}
+  h1{margin:6px 0 4px;font-size:30px}
+  .sub{color:#b9b3c9;margin:0 0 18px}
+  .drop{display:block;border:2px dashed #4a4460;border-radius:18px;padding:26px 16px;
+        text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .drop.over{border-color:var(--purple);background:#221e33}
+  .drop strong{display:block;font-size:17px;margin-bottom:4px}
+  .drop span{color:#b9b3c9;font-size:14px}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  button{font:inherit;font-weight:700;border-radius:999px;padding:11px 22px;cursor:pointer;
+         border:2px solid var(--ink);transition:transform .08s}
+  button:active{transform:scale(.97)}
+  .ghost{background:#262136;color:#f4f1fa;border-color:#4a4460}
+  .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000}
+  .primary:disabled{opacity:.45;box-shadow:none;cursor:default}
+  .preview{margin-top:16px;border-radius:16px;padding:14px;display:none;
+    background:repeating-conic-gradient(#2a2539 0% 25%,#211d30 0% 50%) 0 0/22px 22px}
+  .preview img{display:block;max-width:100%;max-height:340px;margin:0 auto}
+  .stats{display:none;gap:10px;margin-top:14px}
+  .stat{flex:1;background:#262136;border-radius:14px;padding:12px}
+  .stat b{display:block;font-size:22px}
+  .stat span{color:#b9b3c9;font-size:13px}
+  .opts{display:flex;gap:10px;margin-top:16px}
+  .opts label{flex:1;color:#b9b3c9;font-size:13px;font-weight:600}
+  .opts select{display:block;width:100%;margin-top:6px;font:inherit;font-weight:600;
+    background:#262136;color:#f4f1fa;border:1px solid #4a4460;border-radius:12px;padding:10px}
+  .status{color:#b9b3c9;margin:14px 0 0;min-height:20px}
+  .status.err{color:#ff9db1}
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;
+    background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;
+    transition:.2s;pointer-events:none}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header><span class="logo">TULUNG</span></header>
+<main>
+  <a class="back" href="../">&lsaquo; Tools</a>
+  <section class="work">
+    <p class="eyebrow">AREA KERJA &middot; EDITING</p>
+    <h1>Alight Motion XML</h1>
+    <p class="sub">SVG jadi layer siap edit.</p>
+
+    <label class="drop" for="file" id="drop">
+      <strong>Taruh SVG di sini</strong>
+      <span>Diproses di browser.</span>
+    </label>
+    <input class="visually-hidden" type="file" id="file" accept=".svg,image/svg+xml">
+    <div class="row">
+      <button class="ghost" id="pick" type="button">Pilih SVG</button>
+      <button class="ghost" id="clear" type="button" hidden>Hapus</button>
+    </div>
+
+    <div class="preview" id="preview"><img id="img" alt="Pratinjau SVG"></div>
+    <div class="stats" id="stats">
+      <div class="stat"><b id="st-path">0</b><span>path</span></div>
+      <div class="stat"><b id="st-color">0</b><span>warna</span></div>
+      <div class="stat"><b id="st-layer">0</b><span>layer</span></div>
+    </div>
+
+    <div class="opts">
+      <label>Canvas
+        <select id="canvas">
+          <option value="720">720 &times; 720</option>
+          <option value="1080" selected>1080 &times; 1080</option>
+          <option value="1920">1920 &times; 1920</option>
+        </select>
+      </label>
+      <label>Durasi
+        <select id="duration">
+          <option value="3" selected>3 detik</option>
+          <option value="5">5 detik</option>
+          <option value="10">10 detik</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="export" type="button" disabled>Export XML</button>
+    </div>
+    <p class="status" id="status">Belum ada SVG.</p>
+  </section>
+</main>
+<footer>&copy; 2026 Tulung &middot; Lisensi MIT</footer>
+<div class="toast" id="toast"></div>
+<script src="converter.js"></script>
+<script>
+(function () {
+  var file = document.getElementById('file'), drop = document.getElementById('drop');
+  var status = document.getElementById('status'), toast = document.getElementById('toast');
+  var btn = document.getElementById('export'), clear = document.getElementById('clear');
+  var svgText = null, fileName = 'tulung';
+
+  function say(msg, err) {
+    status.textContent = msg;
+    status.className = 'status' + (err ? ' err' : '');
+  }
+  function showToast(msg) {
+    toast.textContent = msg; toast.classList.add('show');
+    setTimeout(function () { toast.classList.remove('show'); }, 2200);
+  }
+  function load(f) {
+    if (!f) return;
+    if (!/\.svg$/i.test(f.name) && f.type !== 'image/svg+xml') {
+      say('File tidak terbaca. Pakai file SVG.', true); return;
+    }
+    fileName = f.name.replace(/\.svg$/i, '') || 'tulung';
+    f.text().then(function (text) {
+      try {
+        var r = TulungXml.convert(text, {});
+        svgText = text;
+        document.getElementById('img').src =
+          URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+        document.getElementById('preview').style.display = 'block';
+        document.getElementById('stats').style.display = 'flex';
+        document.getElementById('st-path').textContent = r.paths;
+        document.getElementById('st-color').textContent = r.colors;
+        document.getElementById('st-layer').textContent = r.layers;
+        btn.disabled = false; clear.hidden = false;
+        say('SVG siap diekspor.');
+      } catch (e) {
+        svgText = null; btn.disabled = true;
+        say(e.message, true);
+      }
+    });
+  }
+  document.getElementById('pick').addEventListener('click', function () { file.click(); });
+  file.addEventListener('change', function () { load(file.files[0]); file.value = ''; });
+  ['dragover', 'dragenter'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { load(e.dataTransfer.files[0]); });
+  clear.addEventListener('click', function () {
+    svgText = null; btn.disabled = true; clear.hidden = true;
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('stats').style.display = 'none';
+    say('Belum ada SVG.');
+  });
+  btn.addEventListener('click', function () {
+    if (!svgText) return;
+    try {
+      var r = TulungXml.convert(svgText, {
+        canvas: Number(document.getElementById('canvas').value),
+        duration: Number(document.getElementById('duration').value),
+        title: fileName
+      });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([r.xml], { type: 'text/xml' }));
+      a.download = fileName + '.xml';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      say('XML siap diunduh.');
+      showToast('XML siap diunduh.');
+    } catch (e) { say(e.message, true); }
+  });
+})();
+</script>
+</body>
+</html>
