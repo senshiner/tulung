@@ -448,7 +448,36 @@ fn image_samples(doc: &Document, id: ObjectId) -> Option<(u32, u32, usize, Vec<u
         },
         _ => return None,
     };
-    let samples = stream.decompressed_content().ok()?;
+    // Gambar JPEG tersemat (DCTDecode) isinya byte JPEG, bukan sampel
+    // mentah: decompressed_content tidak bisa membacanya. Dekode dulu
+    // supaya bisa dikodekan ulang lebih kecil; tanpa ini gambar JPEG
+    // dilewati diam-diam dan kompres tidak mengecilkan apa pun.
+    let is_jpeg = match dict.get(b"Filter") {
+        Ok(Object::Name(name)) => name.as_slice() == b"DCTDecode",
+        Ok(Object::Array(items)) => matches!(
+            items.first(),
+            Some(Object::Name(name)) if name.as_slice() == b"DCTDecode"
+        ),
+        _ => false,
+    };
+    let samples = if is_jpeg {
+        if dict.get(b"Decode").is_ok() {
+            return None;
+        }
+        let decoded =
+            image::load_from_memory_with_format(&stream.content, image::ImageFormat::Jpeg)
+                .ok()?;
+        if decoded.width() != width as u32 || decoded.height() != height as u32 {
+            return None;
+        }
+        match components {
+            3 => decoded.to_rgb8().into_raw(),
+            1 => decoded.to_luma8().into_raw(),
+            _ => return None,
+        }
+    } else {
+        stream.decompressed_content().ok()?
+    };
     let expected = (width as usize) * (height as usize) * components;
     if samples.len() != expected {
         return None;
