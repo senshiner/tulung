@@ -1,7 +1,7 @@
 <h1 align="center">Tulung</h1>
 
-<p align="center"><strong>Tugasmu, dibantu sampai beres.</strong></p>
-<p align="center">Pembantu tugas mahasiswa: gambar ke PDF, Doc Format (.docx), tulis tangan.<br>Tanpa daftar, tanpa install. Semua proses jalan di browser.</p>
+<p align="center"><strong>Alat pembantu open source.</strong></p>
+<p align="center">PDF, Doc Format, Trace SVG.<br>Tanpa daftar, tanpa install. Semua proses jalan di browser.</p>
 
 <p align="center">
   <a href="https://github.com/senshiner/tulung/actions/workflows/ci.yml"><img src="https://github.com/senshiner/tulung/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -20,20 +20,15 @@
 
 ## Apa itu Tulung
 
-Tulung (bahasa Jawa: tolong, bantu) adalah satu aplikasi web berisi banyak tools pembantu tugas mahasiswa.
+Tulung (bahasa Jawa: tolong, bantu) adalah alat pembantu open source: satu aplikasi web berisi tools kecil yang langsung pakai.
 
 Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembly. Dokumen kamu tidak diunggah ke server mana pun.
 
 | Tool | Status | Keterangan |
 | --- | --- | --- |
-| Gambar ke PDF | Siap dipakai | Foto tugas jadi satu PDF A4 |
-| Gabung PDF | Siap dipakai | Beberapa PDF jadi satu file |
-| Pisah PDF | Siap dipakai | Rentang halaman jadi file terpisah |
-| Kompres PDF | Siap dipakai | Perkecil ukuran PDF |
-| Putar PDF | Siap dipakai | Putar halaman 90/180/270 derajat |
-| Atur Halaman | Siap dipakai | Urutkan dan hapus halaman PDF |
-| Doc Format | Siap dipakai | Format .docx otomatis sesuai pedoman dosen |
-| Tulis Tangan | Segera | Teks jadi tulisan tangan (PDF) untuk latihan dan draf |
+| PDF | Siap dipakai | Gambar jadi satu PDF |
+| Doc Format | Siap dipakai | Rapikan format dokumen DOCX |
+| Trace SVG | Siap dipakai | Ubah gambar jadi vector |
 
 ## Mulai Cepat
 
@@ -46,9 +41,10 @@ cd tulung
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack
 
-# Build kedua mesin WASM, lalu sajikan web/ secara statis
+# Build mesin WASM, lalu sajikan web/ secara statis
 wasm-pack build --target web --out-dir ../../web/pkg-pdf crates/tulung-pdf
 wasm-pack build --target web --out-dir ../../web/pkg-docx crates/tulung-docx
+wasm-pack build --target web --out-dir ../../web/pkg-trace crates/tulung-trace
 python3 -m http.server --directory web 8000
 ```
 
@@ -58,8 +54,9 @@ Buka http://localhost:8000 di browser.
 
 ```
 web/                  Shell web (HTML + CSS + JS, gaya neobrutalism)
-crates/tulung-pdf/     Mesin gambar ke PDF dan tool PDF, dikompilasi ke WebAssembly
+crates/tulung-pdf/     Mesin PDF, dikompilasi ke WebAssembly
 crates/tulung-docx/    Mesin Doc Format (.docx), dikompilasi ke WebAssembly
+crates/tulung-trace/   Mesin Trace SVG, dikompilasi ke WebAssembly
   src/lib.rs          Fungsi tiap tool, dipanggil shell lewat wasm-bindgen
 ```
 

@@ -8,12 +8,12 @@ Nama sudah diputuskan: **Tulung**.
 - **Nama:** Tulung, dari bahasa Jawa "tulung" (tolong, bantu).
 - **Tagline (usulan):** "Tugasmu, dibantu sampai beres."
 - **Visi:** satu aplikasi web pembantu tugas mahasiswa. Tanpa daftar, tanpa install. Semua proses jalan di browser, dokumen tidak diunggah ke server.
-- **Sifat proyek:** pribadi, dibuat untuk membantu diri sendiri dulu, lalu seangkatan kalau sudah layak.
+- **Sifat proyek:** pribadi, dibuat untuk membantu diri sendiri dulu, lalu seangkatan kalau sudah layak. Inspirasi: suite Craft (wordcraft, gridcraft, deckcraft, photocraft, figcraft) dan OpenCut, tools yang dibuat orang untuk kebutuhan mereka sendiri.
 - **Prinsip bangun:** bergilir, bukan sekaligus. Satu tool selesai dan bisa dipakai, baru lanjut ke tool berikut.
 
 ## 2. Konsep produk
 
-- Satu situs, banyak tools. Tiap tool modul mandiri, berbagi shell, tema, dan penyimpanan profil.
+- Satu situs, banyak tools. Polanya seperti iLovePDF: tiap tool modul mandiri, berbagi shell, tema, dan penyimpanan profil.
 - Tool yang direncanakan:
   1. Gambar ke PDF (mahasiswa paling sering pakai).
   2. Doc Format: format .docx otomatis sesuai pedoman dosen/kampus.
@@ -56,7 +56,7 @@ Port dari my-pdf (Next.js) ke Rust + WASM. Yang diperbaiki dari my-pdf:
 - Bug endpoint: `pages/index.js` memanggil `/api/convert-multi`, padahal file API-nya `convert.js` (route benar `/api/convert`). Di versi baru tidak ada lagi backend, jadi bug ini hilang dengan sendirinya.
 - Gambar tinggi meluber dari halaman A4: tambah batas tinggi saat resize.
 - Tambahan: drag-reorder halaman, preset ekspor (kualitas cetak vs file kecil).
-- Opsi halaman (ditambah 2026-11-18): orientasi (Potret/Lanskap), ukuran halaman (A4/US Letter/Sesuai gambar), margin (Tanpa margin/Kecil/Besar). Default Potret/A4/Tanpa margin. Gambar mengisi halaman (boleh diperbesar, rasio dijaga), bukan tampil di ukuran asli. Batas 2 MB bawaan printpdf dimatikan supaya foto besar tidak diperkecil diam-diam.
+- Opsi halaman ala iLovePDF (ditambah 2026-11-18): orientasi (Potret/Lanskap), ukuran halaman (A4/US Letter/Sesuai gambar), margin (Tanpa margin/Kecil/Besar). Default Potret/A4/Tanpa margin. Gambar mengisi halaman (boleh diperbesar, rasio dijaga), bukan tampil di ukuran asli. Batas 2 MB bawaan printpdf dimatikan supaya foto besar tidak diperkecil diam-diam.
 - Hasil: tool pertama yang bisa dipakai.
 
 ### Tahap 2, Doc Format (.docx)
@@ -99,7 +99,7 @@ Profil pedoman kustom, share lewat link, mode banding sebelum/sesudah, daftar pu
 - `rdocx`: facade WASM belum dipublikasi, harus build dari source. Verifikasi saat Tahap 0. Kalau mentok, evaluasi `docx-rs`.
 - Round-trip .docx: risiko XML hilang saat tulis ulang. Mitigasi: hanya ubah properti format, jangan tulis ulang dokumen.
 - Repo `senshiner/tulung`: publik atau privat, belum diputuskan. Usulan: publik, supaya bisa dipamerkan di portofolio.
-- Nama modul formatter: "Doc Format" (dipilih user 2026-11-18; nama lama "Perapi Dokumen" adalah usulan).
+- Nama modul formatter: "Doc Format" (dipilih user 2026-11-18; nama lama "Perapi Dokumen" adalah usulan). Nama "DocForma" tidak dipakai karena sudah jadi produk orang (docforma.com).
 
 ## 8. Langkah berikut
 
