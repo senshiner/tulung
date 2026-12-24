@@ -28,7 +28,10 @@
   .preview{display:none;margin-top:14px;border-radius:16px;overflow:hidden;
     background:repeating-conic-gradient(#3a3450 0% 25%,#2a2539 0% 50%) 0 0/16px 16px;
     text-align:center}
-  .preview img{max-width:100%;max-height:320px;display:block;margin:0 auto}
+  .preview img,.preview canvas{max-width:100%;max-height:320px;display:block;margin:0 auto}
+  .presets{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+  .presets button{padding:8px 16px;font-size:14px}
+  .presets button.active{background:var(--purple);color:#fff;border-color:var(--purple)}
   .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
   button{font:inherit;font-weight:700;border-radius:999px;padding:11px 22px;cursor:pointer;
          border:2px solid var(--ink);transition:transform .08s}
@@ -50,7 +53,7 @@
   .layers h2{font-size:16px;margin:0 0 10px}
   #layer-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .layer{background:#262136;border-radius:16px;padding:10px;min-width:0}
-  .thumb{height:84px;border-radius:10px;overflow:hidden;margin-bottom:8px;
+  .thumb{position:relative;height:84px;border-radius:10px;overflow:hidden;margin-bottom:8px;
     background:repeating-conic-gradient(#3a3450 0% 25%,#2a2539 0% 50%) 0 0/14px 14px;
     display:flex;align-items:center;justify-content:center}
   .thumb canvas{max-width:100%;max-height:84px;display:block}
@@ -61,6 +64,10 @@
   .layer details{color:#8f88a8;font-size:12.5px;margin-bottom:8px}
   .layer summary{cursor:pointer}
   .layer button{padding:6px 14px;font-size:13.5px;width:100%}
+  .layer .eye{position:absolute;top:6px;right:6px;width:auto;padding:3px 9px;
+    font-size:12px;background:rgba(23,21,31,.75);color:#fff;border:1px solid #4a4460}
+  .layer.off .thumb canvas{opacity:.25}
+  .layer.off .name{color:#8f88a8}
   .progress{display:none;height:10px;background:#262136;border-radius:999px;
     overflow:hidden;margin-top:16px}
   .progress-bar{height:100%;width:0;background:var(--purple);border-radius:999px;
@@ -89,10 +96,16 @@
       <span>PNG atau JPG. Diproses di browser.</span>
     </label>
     <input class="visually-hidden" type="file" id="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
-    <div class="preview" id="preview"><img id="preview-img" alt="Pratinjau gambar"></div>
+    <div class="preview" id="preview"><img id="preview-img" alt="Pratinjau gambar"><canvas id="preview-canvas" hidden></canvas></div>
     <div class="row">
       <button class="ghost" id="pick" type="button">Pilih gambar</button>
       <button class="ghost" id="clear" type="button" hidden>Hapus</button>
+    </div>
+
+    <div class="presets" id="presets">
+      <button class="ghost active" type="button" data-colors="12" data-detail="250">Seimbang</button>
+      <button class="ghost" type="button" data-colors="8" data-detail="600">Foto</button>
+      <button class="ghost" type="button" data-colors="16" data-detail="120">Anime</button>
     </div>
 
     <div class="sliders">
