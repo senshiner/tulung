@@ -73,8 +73,18 @@
   .layer details{color:#8f88a8;font-size:12.5px;margin-bottom:8px}
   .layer summary{cursor:pointer}
   .layer button{padding:6px 14px;font-size:13.5px;width:100%}
-  .layer .eye{position:absolute;top:6px;right:6px;width:auto;padding:3px 9px;
-    font-size:12px;background:rgba(23,21,31,.75);color:#fff;border:1px solid #4a4460}
+  .layer .eye{position:absolute;top:6px;right:6px;width:32px;height:32px;padding:0;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(23,21,31,.75);color:#fff;border:1px solid #4a4460}
+  .layer .eye svg{width:18px;height:18px;display:block}
+  .char-preview{position:fixed;inset:0;background:rgba(23,21,31,.72);z-index:20;
+    display:flex;align-items:center;justify-content:center;padding:18px}
+  .char-preview[hidden]{display:none}
+  .char-card{background:var(--ink);color:#f4f1fa;border-radius:24px;padding:20px;
+    width:100%;max-width:440px;max-height:92vh;overflow:auto}
+  .char-media{border-radius:16px;overflow:hidden;text-align:center;margin-top:10px;
+    background:repeating-conic-gradient(#3a3450 0% 25%,#2a2539 0% 50%) 0 0/16px 16px}
+  .char-media canvas{max-width:100%;max-height:52vh;display:block;margin:0 auto}
   .layer.off .thumb canvas{opacity:.25}
   .layer.off .name{color:#8f88a8}
   .progress{display:none;height:10px;background:#262136;border-radius:999px;
@@ -107,60 +117,60 @@
     <input class="visually-hidden" type="file" id="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
     <div class="preview" id="preview"><img id="preview-img" alt="Pratinjau gambar"><canvas id="preview-canvas" hidden></canvas></div>
     <div class="row">
-      <button class="ghost" id="pick" type="button">Pilih gambar</button>
-      <button class="ghost" id="clear" type="button" hidden>Hapus</button>
+      <button class="ghost" id="pick" type="button">Choose Image</button>
+      <button class="ghost" id="clear" type="button" hidden>Remove</button>
     </div>
 
     <div class="edit-panel" id="edit-panel" hidden>
-      <p class="edit-title">Masking <span id="edit-name"></span></p>
+      <p class="edit-title">Edit Mask: <span id="edit-name"></span></p>
       <p class="hint">Usap pratinjau untuk menambah atau menghapus area layer.</p>
       <div class="row">
-        <button class="ghost active" id="brush-add" type="button">Tambah</button>
-        <button class="ghost" id="brush-erase" type="button">Hapus area</button>
+        <button class="ghost active" id="brush-add" type="button">Add</button>
+        <button class="ghost" id="brush-erase" type="button">Erase</button>
         <button class="ghost" id="brush-undo" type="button" disabled>Undo</button>
-        <button class="ghost" id="brush-done" type="button">Selesai</button>
+        <button class="ghost" id="brush-done" type="button">Done</button>
       </div>
       <div class="slider-row" style="margin-top:12px">
-        <div class="slider-head"><label for="brush-size">Brush</label><output id="brush-out">36</output></div>
+        <div class="slider-head"><label for="brush-size">Brush Size</label><output id="brush-out">36 px</output></div>
         <input type="range" id="brush-size" min="8" max="120" step="2" value="36">
       </div>
     </div>
 
     <div class="presets" id="presets">
-      <button class="ghost active" type="button" data-colors="12" data-detail="250">Seimbang</button>
-      <button class="ghost" type="button" data-colors="8" data-detail="600">Foto</button>
-      <button class="ghost" type="button" data-colors="16" data-detail="120">Anime</button>
+      <button class="ghost active" type="button" data-colors="12" data-detail="250">Standard</button>
+      <button class="ghost" type="button" data-colors="8" data-detail="600">Smooth</button>
+      <button class="ghost" type="button" data-colors="16" data-detail="120">Detailed</button>
     </div>
 
     <div class="sliders">
       <div class="slider-row">
         <div class="slider-head"><label for="colors">Colors</label><output id="colors-out">12</output></div>
         <input type="range" id="colors" min="4" max="32" step="1" value="12">
-        <p class="hint">Colors sedikit = layer besar.</p>
+        <p class="hint">Sedikit warna = bidang lebih besar.</p>
       </div>
       <div class="slider-row">
-        <div class="slider-head"><label for="detail">Detail</label><output id="detail-out">250</output></div>
+        <div class="slider-head"><label for="detail">Min Area</label><output id="detail-out">250 px</output></div>
         <input type="range" id="detail" min="10" max="1000" step="10" value="250">
-        <p class="hint">Detail besar = layer bersih.</p>
+        <p class="hint">Area di bawah nilai ini digabung ke warna terdekat.</p>
       </div>
     </div>
 
     <div class="row">
-      <button class="primary" id="split" type="button" disabled>Split</button>
-      <button class="primary" id="character" type="button" disabled>Karakter saja</button>
-      <button class="primary" id="download-all" type="button" disabled>Download all</button>
+      <button class="primary" id="split" type="button" disabled>Split Layers</button>
+      <button class="primary" id="character" type="button" disabled>Preview Character</button>
+      <button class="primary" id="download-all" type="button" disabled>Download All</button>
     </div>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px">
       <input type="checkbox" id="full-canvas">
-      Full canvas, PNG seukuran gambar asal
+      Full-size PNG, same size as source
     </label>
-    <p class="hint">ZIP berisi layers.json dengan posisi tiap layer. Nama layer bisa diganti.</p>
+    <p class="hint">ZIP juga berisi daftar posisi tiap layer. Nama layer bisa diganti.</p>
 
     <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
 
     <div class="stats" id="stats">
-      <div class="stat"><b id="st-layer">0</b><span>layer</span></div>
-      <div class="stat"><b id="st-size">-</b><span>ukuran gambar</span></div>
+      <div class="stat"><b id="st-layer">0</b><span>layers</span></div>
+      <div class="stat"><b id="st-size">-</b><span>image size</span></div>
     </div>
 
     <div class="layers" id="layers">
@@ -172,6 +182,18 @@
   </section>
   <footer>&copy; 2026 Tulung &middot; Lisensi MIT</footer>
 </main>
+<div class="char-preview" id="char-preview" hidden>
+  <div class="char-card" role="dialog" aria-label="Character Preview">
+    <p class="edit-title">Character Preview</p>
+    <p class="hint">Hasil tanpa latar. Periksa dulu, baru unduh.</p>
+    <div class="char-media"><canvas id="char-canvas"></canvas></div>
+    <p class="hint" id="char-info" style="margin-top:10px"></p>
+    <div class="row">
+      <button class="primary" id="char-download" type="button">Download PNG</button>
+      <button class="ghost" id="char-close" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>
 </body>

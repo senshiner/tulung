@@ -40,9 +40,9 @@
       <div id="error" class="brutal-border" style="display:none; background:#fdecea; padding:12px; margin-top:16px; font-weight:700;"></div>
 
       <div id="file-section" style="display:none; margin-top:24px;">
-        <h2>Dokumen</h2>
+        <h2>Document</h2>
         <p><strong id="file-name"></strong> <span id="file-size"></span></p>
-        <p><button id="remove-file" class="brutal-border brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff;">Hapus dokumen</button></p>
+        <p><button id="remove-file" class="brutal-border brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff;">Remove Document</button></p>
       </div>
 
       <div id="profile-section" style="display:none; margin-top:24px;">
@@ -51,19 +51,19 @@
         <p>
           <label style="font-weight:700;">Preset:</label><br>
           <select id="preset-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
-            <option value="umum">Standar Umum</option>
-            <option value="makalah">Makalah</option>
-            <option value="kustom">Profil kustom</option>
+            <option value="umum">General</option>
+            <option value="makalah">Paper</option>
+            <option value="kustom">Custom</option>
           </select>
         </p>
         <p>
-          <label style="font-weight:700;">Nama profil:</label><br>
+          <label style="font-weight:700;">Profile Name:</label><br>
           <input id="profile-name" type="text" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
         </p>
         <p>
-          <label style="font-weight:700;">Font isi:</label><br>
+          <label style="font-weight:700;">Body Font:</label><br>
           <select id="profile-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
-            <option value="">— tidak diubah —</option>
+            <option value="">— No change —</option>
             <option>Times New Roman</option>
             <option>Arial</option>
             <option>Calibri</option>
@@ -78,22 +78,22 @@
           </select>
         </p>
         <div class="field-grid-2">
-          <label class="field"><span class="field-label">Ukuran isi (pt)</span><input id="profile-size" type="text" inputmode="decimal"></label>
-          <label class="field"><span class="field-label">Spasi</span><input id="profile-spacing" type="text" inputmode="decimal"></label>
+          <label class="field"><span class="field-label">Body Size (pt)</span><input id="profile-size" type="text" inputmode="decimal"></label>
+          <label class="field"><span class="field-label">Line Spacing</span><input id="profile-spacing" type="text" inputmode="decimal"></label>
         </div>
         <div class="field">
           <span class="field-label">Margin (cm)</span>
           <div class="margin-grid">
-            <label>Atas<input id="profile-margin-top" type="text" inputmode="decimal"></label>
-            <label>Kanan<input id="profile-margin-right" type="text" inputmode="decimal"></label>
-            <label>Bawah<input id="profile-margin-bottom" type="text" inputmode="decimal"></label>
-            <label>Kiri<input id="profile-margin-left" type="text" inputmode="decimal"></label>
+            <label>Top<input id="profile-margin-top" type="text" inputmode="decimal"></label>
+            <label>Right<input id="profile-margin-right" type="text" inputmode="decimal"></label>
+            <label>Bottom<input id="profile-margin-bottom" type="text" inputmode="decimal"></label>
+            <label>Left<input id="profile-margin-left" type="text" inputmode="decimal"></label>
           </div>
         </div>
         <p>
-          <label style="font-weight:700;">Font heading:</label><br>
+          <label style="font-weight:700;">Heading Font:</label><br>
           <select id="profile-heading-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
-            <option value="">— tidak diubah —</option>
+            <option value="">— No change —</option>
             <option>Times New Roman</option>
             <option>Arial</option>
             <option>Calibri</option>
@@ -108,38 +108,38 @@
           </select>
         </p>
         <p>
-          <button id="share-profile-btn" class="brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff; border:1.5px solid #ddd3c2; cursor:pointer;">Salin link profil</button>
+          <button id="share-profile-btn" class="brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff; border:1.5px solid #ddd3c2; cursor:pointer;">Copy Profile Link</button>
         </p>
         <p id="profile-status" style="font-weight:700;"></p>
       </div>
 
       <div id="scan-section" style="display:none; margin-top:24px;">
-        <h2>Hasil pindai</h2>
+        <h2>Scan Results</h2>
         <p id="scan-format" class="scan-format"></p>
         <div id="scan-stats" class="stat-grid"></div>
         <div id="scan-groups" class="scan-groups"></div>
         <details id="scan-detail" class="scan-detail">
-          <summary>Detail masalah</summary>
+          <summary>All Problems</summary>
           <div id="scan-facts" class="scan-facts"></div>
           <ul id="issue-list" class="issue-list"></ul>
         </details>
         <details id="scan-notes" class="scan-detail" style="display:none;">
-          <summary id="scan-notes-summary">Catatan</summary>
+          <summary id="scan-notes-summary">Notes</summary>
           <ul id="note-list" class="issue-list"></ul>
         </details>
-        <h3 style="margin-top:20px;">Aturan yang diterapkan</h3>
+        <h3 style="margin-top:20px;">Applied Rules</h3>
         <p>Centang kelompok aturan yang mau diterapkan saat perbaikan. Yang tidak dicentang dilewati.</p>
         <div id="rules-list"></div>
         <div id="page-numbering-section" style="display:none; margin-top:20px;">
-          <h3>Penomoran halaman</h3>
+          <h3>Page Numbering</h3>
           <p>Nomor halaman dibagi 3 bagian: sampul tanpa nomor, bagian awal (kata pengantar, daftar isi) memakai romawi kecil i, ii, iii, dan isi memakai angka arab mulai lagi dari 1. Agar tool tahu batas tiap bagian, pilih dua paragraf di bawah ini.</p>
           <p>
-            <label style="font-weight:700;">Paragraf terakhir sampul:</label><br>
+            <label style="font-weight:700;">Last Cover Paragraph:</label><br>
             <select id="cover-end-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;"></select><br>
             <span>Paragraf paling akhir di halaman sampul, biasanya nama penulis atau nama kampus.</span>
           </p>
           <p>
-            <label style="font-weight:700;">Paragraf pertama isi:</label><br>
+            <label style="font-weight:700;">First Body Paragraph:</label><br>
             <select id="content-start-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;"></select><br>
             <span>Paragraf pertama BAB I. Semua paragraf di antara sampul dan paragraf ini dihitung sebagai bagian awal.</span>
           </p>
@@ -148,28 +148,28 @@
     </section>
 
     <section class="section brutal-border" style="text-align:center;">
-      <button id="fix-btn" class="brutal-border brutal-btn convert-btn" disabled>Perbaiki</button>
+      <button id="fix-btn" class="brutal-border brutal-btn convert-btn" disabled>Fix</button>
       <p id="loading" style="display:none; font-weight:700; margin-top:16px;">Memperbaiki dokumen...</p>
     </section>
 
     <section id="result-section" class="section brutal-border" style="display:none;">
-      <h2>Dokumen siap</h2>
+      <h2>Document Ready</h2>
       <p class="result-row">
-        <label style="font-weight:700;">Nama file:</label>
+        <label style="font-weight:700;">File Name:</label>
         <input id="filename" type="text" value="dokumen-rapi"> <strong>.docx</strong>
       </p>
       <p>
-        <a id="download-link" class="brutal-border brutal-btn" style="display:inline-block; padding:10px 18px; background:#6C4CF1; color:#fff; font-weight:700; text-decoration:none;">Unduh .docx</a>
+        <a id="download-link" class="brutal-border brutal-btn" style="display:inline-block; padding:10px 18px; background:#6C4CF1; color:#fff; font-weight:700; text-decoration:none;">Download .docx</a>
       </p>
       <p id="rescan-result" style="font-weight:700;"></p>
       <p id="page-number-warning" class="brutal-border" style="display:none; background:#fff3b0; padding:12px; margin-top:12px; font-weight:700;">Nomor halaman di daftar isi adalah perkiraan. Perbarui field di Word atau LibreOffice untuk angka yang tepat.</p>
       <details id="remaining-detail" class="scan-detail" style="display:none;">
-          <summary>Detail sisa masalah</summary>
+          <summary>Remaining Problems</summary>
           <ul id="remaining-list" class="issue-list"></ul>
         </details>
 
       <div id="compare-section" style="display:none; margin-top:24px;">
-        <h3>Sebelum / sesudah</h3>
+        <h3>Before / After</h3>
         <div id="compare-body"></div>
         <p id="text-verdict" style="font-weight:700;"></p>
       </div>
