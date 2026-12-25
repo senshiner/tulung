@@ -4,7 +4,7 @@ const drop = $('drop-area'), input = $('file-input'), status = $('status');
 const traceBtn = $('trace-btn'), downloadBtn = $('download-btn'), clearBtn = $('clear-btn');
 const DETAIL = ['Rendah', 'Sedang', 'Tinggi'];
 let fileBytes = null, fileName = 'tulung-trace', svgText = null, toastTimer = null;
-let engine = 'smooth', sourceFile = null, gradientLike = false, colorCounts = [];
+let engine = 'smooth', sourceFile = null, gradientLike = false, colorCounts = [], lastRun = null;
 for (const tab of document.querySelectorAll('.engine-tab')) {
   tab.addEventListener('click', () => {
     engine = tab.dataset.engine;
@@ -29,13 +29,18 @@ async function detectGradient(bmp) {
   // Gradasi halus: banyak tetangga beda warna kecil, bukan lompatan tepi.
   let smooth = 0, pairs = 0;
   for (let y = 0; y < canvas.height; y++) {
-    for (let x = 1; x < canvas.width; x++) {
-      const i = (y * canvas.width + x) * 4, j = i - 4;
+    for (let x = 0; x < canvas.width; x++) {
+      const i = (y * canvas.width + x) * 4;
+      const js = [];
+      if (x > 0) js.push(i - 4);
+      if (y > 0) js.push(i - canvas.width * 4);
+      for (const j of js) {
       if (data[i + 3] < 16 || data[j + 3] < 16) continue;
       const d = Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) +
                 Math.abs(data[i + 2] - data[j + 2]);
       pairs++;
       if (d > 0 && d < 36) smooth++;
+      }
     }
   }
   return pairs > 0 && smooth / pairs > 0.35;
@@ -102,9 +107,9 @@ function renderViews() {
   detailEl.textContent = '';
   const lines = [
     `File: ${fileName}`,
-    `Engine: ${$('engine-out').textContent}`,
-    `Colors dipilih: ${$('colors').value}, hasil ${colorCounts.length} warna.`,
-    `Detail: ${DETAIL[$('detail').value]}, Threshold: ${$('threshold').value}.`,
+    `Engine: ${lastRun ? lastRun.engine : $('engine-out').textContent}`,
+    `Colors dipilih: ${lastRun ? lastRun.colors : $('colors').value}, hasil ${colorCounts.length} warna.`,
+    `Detail: ${DETAIL[lastRun ? lastRun.detail : $('detail').value]}, Threshold: ${lastRun ? lastRun.threshold : $('threshold').value}.`,
     `Ukuran SVG: ${Math.max(1, Math.round(svgText.length / 1024))} KB.`,
   ];
   if (gradientLike) lines.push('Gambar bergradasi: hasil jadi pita warna.');
@@ -149,6 +154,8 @@ function isImage(file) {
 async function pick(file) {
   if (!file) return;
   if (!isImage(file)) {
+    fileBytes = null; svgText = null; colorCounts = []; lastRun = null;
+    traceBtn.disabled = true; downloadBtn.disabled = true; renderViews();
     setStatus('File tidak terbaca. Pakai PNG atau JPG.', true);
     toast('File tidak terbaca. Pakai PNG atau JPG.');
     return;
@@ -157,6 +164,8 @@ async function pick(file) {
   try {
     bmp = await createImageBitmap(file);
   } catch (err) {
+    fileBytes = null; svgText = null; colorCounts = []; lastRun = null;
+    traceBtn.disabled = true; downloadBtn.disabled = true; renderViews();
     setStatus('File rusak atau bukan gambar. Pakai PNG atau JPG lain.', true);
     toast('File rusak atau bukan gambar.');
     return;
@@ -191,7 +200,8 @@ for (const ev of ['dragleave', 'drop']) {
 }
 drop.addEventListener('drop', (e) => pick(e.dataTransfer.files[0]));
 clearBtn.addEventListener('click', () => {
-  fileBytes = null; svgText = null;
+  fileBytes = null; svgText = null; sourceFile = null;
+  gradientLike = false; colorCounts = []; lastRun = null; renderViews();
   $('compare').hidden = true;
   $('canvas-empty').hidden = false;
   $('stats').hidden = true;
@@ -245,6 +255,10 @@ traceBtn.addEventListener('click', async () => {
     $('compare-range').hidden = false;
     $('compare-range').value = 50;
     const paths = (svgText.match(/<path/g) || []).length;
+    if (!paths) throw new Error('Tidak ada bentuk yang bisa di-trace dari gambar ini.');
+    lastRun = { engine: $('engine-out').textContent,
+      colors: Number($('colors').value), detail: Number($('detail').value),
+      threshold: Number($('threshold').value) };
     colorCounts = countColors(svgText);
     const colors = colorCounts.length;
     $('stat-path').textContent = paths;

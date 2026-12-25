@@ -17,10 +17,25 @@ const ALLOWED_ORIGINS = new Set([
 
 function isPrivateIp(ip) {
   if (ip.includes(':')) {
-    const low = ip.toLowerCase();
-    return low === '::1' || low.startsWith('fe80:') || low.startsWith('fc') ||
-      low.startsWith('fd') || low.startsWith('::ffff:127.') ||
-      low.startsWith('::ffff:10.') || low.startsWith('::ffff:192.168.');
+    const low = ip.toLowerCase().replace(/^\[|\]$/g, '');
+    if (low === '::' || low === '::1') return true;
+    const head = low.split(':')[0];
+    const first = parseInt(head || '0', 16);
+    // fe80::/10 link-local, fc00::/7 unique-local, ff00::/8 multicast
+    if ((first & 0xffc0) === 0xfe80 || (first & 0xfe00) === 0xfc00 ||
+        (first & 0xff00) === 0xff00) return true;
+    // IPv4-mapped ::ffff:a.b.c.d dan bentuk heksadesimal ::ffff:7f00:1
+    const mapped = low.match(/^::ffff:(.+)$/);
+    if (mapped) {
+      const rest = mapped[1];
+      if (rest.includes('.')) return isPrivateIp(rest);
+      const g = rest.split(':').map((x) => parseInt(x, 16));
+      if (g.length === 2 && g.every((n) => Number.isFinite(n))) {
+        return isPrivateIp(`${g[0] >> 8}.${g[0] & 255}.${g[1] >> 8}.${g[1] & 255}`);
+      }
+      return true;
+    }
+    return false;
   }
   const p = ip.split('.').map(Number);
   if (p.length !== 4 || p.some((n) => Number.isNaN(n))) return true;

@@ -312,6 +312,22 @@ async function splitLayers(colorTarget, minRegion, report) {
     var db = sumB[a] / counts[a] - sumB[b] / counts[b];
     return Math.sqrt(dr * dr + dg * dg + db * db);
   }
+  // Latar dominan tepi + hitungan tepi per wilayah, untuk baji terkurung
+  // kecil: digabung ke latar sebelum merge wilayah kecil menempelkannya
+  // ke satu-satunya tetangga (kulit).
+  var borderCount = new Int32Array(regionCount);
+  for (var bx = 0; bx < w; bx++) {
+    if (region[bx] >= 0) borderCount[region[bx]]++;
+    if (region[(h - 1) * w + bx] >= 0) borderCount[region[(h - 1) * w + bx]]++;
+  }
+  for (var by = 0; by < h; by++) {
+    if (region[by * w] >= 0) borderCount[region[by * w]]++;
+    if (region[by * w + w - 1] >= 0) borderCount[region[by * w + w - 1]]++;
+  }
+  var bgRoot0 = -1, bgBorder0 = 0;
+  for (var bi = 0; bi < regionCount; bi++) {
+    if (borderCount[bi] > bgBorder0) { bgBorder0 = borderCount[bi]; bgRoot0 = bi; }
+  }
   var alive = regionCount;
   var order = counts.map(function (c, idx) { return idx; })
     .sort(function (a, b) { return counts[a] - counts[b]; });
@@ -343,6 +359,12 @@ async function splitLayers(colorTarget, minRegion, report) {
       // Wilayah besar pun digabung bila warnanya sangat mirip tetangga:
       // pita gradasi latar tidak pecah jadi banyak layer.
       var similar = bestRoot >= 0 && colorDist(rid, bestRoot) < 34;
+      // Baji latar terkurung (termasuk di bawah ambang Detail) ke latar.
+      if (bgRoot0 >= 0 && rid !== bgRoot0 && borderCount[rid] === 0 &&
+          counts[rid] <= 0.03 * n && bgBorder0 > 0.3 * 2 * (w + h) &&
+          colorDist(rid, find(bgRoot0)) < 16) {
+        bestRoot = find(bgRoot0); similar = true;
+      }
       if (counts[rid] >= minRegion && alive <= MAX_LAYERS && !similar) continue;
       if (bestRoot < 0 && alive > MAX_LAYERS) {
         bestRoot = rid === largestRoot ? secondRoot : largestRoot;
@@ -736,7 +758,9 @@ function paintAt(x, y) {
 
 function paintLine(from, to) {
   var dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  var steps = Math.max(1, Math.ceil(dist / 6));
+  var radius = sourceCanvas ? Number(document.getElementById('brush-size').value) / 2 *
+    sourceCanvas.width / Math.max(1, previewCanvas.clientWidth) : 6;
+  var steps = Math.max(1, Math.ceil(dist / Math.max(1, radius)));
   for (var i = 0; i <= steps; i++) {
     paintAt(from[0] + (to[0] - from[0]) * i / steps,
             from[1] + (to[1] - from[1]) * i / steps);

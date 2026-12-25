@@ -478,8 +478,8 @@ function attrsOf(tag) {
     var half = width / 2;
     if (closed && pts.length > 2) {
       var sign = area(pts) >= 0 ? 1 : -1;
-      var outer = offsetPts(pts, half * sign, true);
-      var inner = offsetPts(pts, -half * sign, true);
+      var outer = offsetPts(pts, -half * sign, true);
+      var inner = offsetPts(pts, half * sign, true);
       return { main: ptsToSub(outer), holes: [ptsToSub(inner)] };
     }
     var left = offsetPts(pts, half, false);
