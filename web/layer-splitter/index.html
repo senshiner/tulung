@@ -76,7 +76,12 @@
   .layer .eye{position:absolute;top:6px;right:6px;width:32px;height:32px;padding:0;
     display:flex;align-items:center;justify-content:center;
     background:rgba(23,21,31,.75);color:#fff;border:1px solid #4a4460}
-  .layer .eye svg{width:18px;height:18px;display:block}
+  .layer .eye{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:5px 10px;font-size:12.5px;font-weight:700;cursor:pointer;border-radius:999px}
+  .layer .eye input{accent-color:var(--purple);width:16px;height:16px;margin:0}
+  .presets label,.edit-panel .row label{display:inline-flex;align-items:center;gap:7px;border:2px solid #4a4460;background:#262136;color:#f4f1fa;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;cursor:pointer}
+  .presets label:has(input:checked),.edit-panel .row label:has(input:checked){background:var(--purple);border-color:var(--purple);color:#fff}
+  .presets input[type="radio"],.edit-panel .row input[type="radio"]{accent-color:var(--purple);width:16px;height:16px;margin:0}
+  .presets label:has(input:checked) input,.edit-panel .row label:has(input:checked) input{accent-color:#fff}
   .char-preview{position:fixed;inset:0;background:rgba(23,21,31,.72);z-index:20;
     display:flex;align-items:center;justify-content:center;padding:18px}
   .char-preview[hidden]{display:none}
@@ -125,8 +130,8 @@
       <p class="edit-title">Edit Mask: <span id="edit-name"></span></p>
       <p class="hint">Usap pratinjau untuk menambah atau menghapus area layer.</p>
       <div class="row">
-        <button class="ghost active" id="brush-add" type="button">Add</button>
-        <button class="ghost" id="brush-erase" type="button">Erase</button>
+        <label><input type="radio" name="brush-mode" id="brush-add" value="add" checked> Add</label>
+        <label><input type="radio" name="brush-mode" id="brush-erase" value="erase"> Erase</label>
         <button class="ghost" id="brush-undo" type="button" disabled>Undo</button>
         <button class="ghost" id="brush-done" type="button">Done</button>
       </div>
@@ -137,9 +142,9 @@
     </div>
 
     <div class="presets" id="presets">
-      <button class="ghost active" type="button" data-colors="12" data-detail="250">Standard</button>
-      <button class="ghost" type="button" data-colors="8" data-detail="600">Smooth</button>
-      <button class="ghost" type="button" data-colors="16" data-detail="120">Detailed</button>
+      <label><input type="radio" name="split-preset" data-colors="12" data-detail="250" checked> Standard</label>
+      <label><input type="radio" name="split-preset" data-colors="8" data-detail="600"> Smooth</label>
+      <label><input type="radio" name="split-preset" data-colors="16" data-detail="120"> Detailed</label>
     </div>
 
     <div class="sliders">

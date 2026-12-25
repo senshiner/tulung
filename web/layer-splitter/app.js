@@ -896,15 +896,8 @@ previewCanvas.addEventListener('pointermove', function (event) {
     say('Mask ' + editLayer.name + ' diperbarui.');
   });
 });
-document.getElementById('brush-add').addEventListener('click', function () {
-  brushMode = 'add';
-  this.classList.add('active');
-  document.getElementById('brush-erase').classList.remove('active');
-});
-document.getElementById('brush-erase').addEventListener('click', function () {
-  brushMode = 'erase';
-  this.classList.add('active');
-  document.getElementById('brush-add').classList.remove('active');
+document.querySelectorAll('input[name="brush-mode"]').forEach(function (radio) {
+  radio.addEventListener('change', function () { brushMode = radio.value; });
 });
 document.getElementById('brush-size').addEventListener('input', function () {
   document.getElementById('brush-out').textContent = this.value + ' px';
@@ -957,27 +950,17 @@ function renderLayers() {
     tc.getContext('2d').drawImage(layer.canvas, 0, 0, tc.width, tc.height);
     thumb.appendChild(tc);
     if (!layer.visible) row.className = 'layer off';
-    var eye = document.createElement('button');
+    var eye = document.createElement('label');
     eye.className = 'eye';
-    eye.type = 'button';
-    var eyeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6' +
-      '-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
-    var eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"/>' +
-      '<path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.3 3.7' +
-      'M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.1-.8"/></svg>';
-    function paintEye() {
-      eye.innerHTML = layer.visible ? eyeSvg : eyeOffSvg;
-      eye.setAttribute('aria-label', layer.visible ? 'Hide layer' : 'Show layer');
-      eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
-      eye.title = layer.visible ? 'Hide layer' : 'Show layer';
-    }
-    paintEye();
-    eye.addEventListener('click', function () {
-      layer.visible = !layer.visible;
+    var eyeBox = document.createElement('input');
+    eyeBox.type = 'checkbox';
+    eyeBox.checked = layer.visible;
+    eyeBox.setAttribute('aria-label', 'Show layer');
+    eye.appendChild(eyeBox);
+    eye.appendChild(document.createTextNode('Show'));
+    eyeBox.addEventListener('change', function () {
+      layer.visible = eyeBox.checked;
       row.className = layer.visible ? 'layer' : 'layer off';
-      paintEye();
       characterBtn.disabled = !layers.some(function (l) {
         return !l.isBackground && l.visible;
       });
@@ -1329,11 +1312,8 @@ clearBtn.addEventListener('click', function () {
 });
 splitBtn.addEventListener('click', runSplit);
 
-document.querySelectorAll('#presets button').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    document.querySelectorAll('#presets button').forEach(function (b) {
-      b.classList.toggle('active', b === btn);
-    });
+document.querySelectorAll('#presets input[type="radio"]').forEach(function (btn) {
+  btn.addEventListener('change', function () {
     clearTimeout(debounceTimer);
     colorsInput.value = btn.dataset.colors;
     detailInput.value = btn.dataset.detail;
@@ -1344,10 +1324,9 @@ document.querySelectorAll('#presets button').forEach(function (btn) {
 });
 
 function onSlider() {
-  document.querySelectorAll('#presets button').forEach(function (b) {
-    b.classList.toggle('active',
-      b.dataset.colors === colorsInput.value &&
-      b.dataset.detail === detailInput.value);
+  document.querySelectorAll('#presets input[type="radio"]').forEach(function (b) {
+    b.checked = b.dataset.colors === colorsInput.value &&
+      b.dataset.detail === detailInput.value;
   });
   document.getElementById('colors-out').textContent = colorsInput.value;
   document.getElementById('detail-out').textContent = detailInput.value + ' px';

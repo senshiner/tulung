@@ -71,6 +71,10 @@ section.brutal-border{border:2.5px solid var(--ink);box-shadow:5px 5px 0 var(--i
   transition:transform .12s ease,background .12s ease,color .12s ease}
 .option-btn:active{transform:scale(.97)}
 .option-btn.selected{background:var(--accent);border-color:var(--accent);color:#fff}
+label.option-btn{display:inline-flex;align-items:center;gap:7px}
+.option-btn input[type="radio"]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.option-btn:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff}
+.option-btn:has(input:checked) input[type="radio"]{accent-color:#fff}
 .result-row input[type="text"]{flex:1;min-width:150px}
 #pdf-preview{height:520px}
 

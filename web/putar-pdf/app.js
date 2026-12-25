@@ -22,12 +22,8 @@ let pdfUrl = null;
 let degrees = 90;
 
 document.querySelectorAll('.option-buttons').forEach((group) => {
-  group.addEventListener('click', (event) => {
-    const button = event.target.closest('.option-btn');
-    if (!button) return;
-    group.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('selected'));
-    button.classList.add('selected');
-    degrees = Number(button.dataset.value);
+  group.addEventListener('change', (event) => {
+    degrees = Number(event.target.value);
     resultSection.style.display = 'none';
   });
 });
