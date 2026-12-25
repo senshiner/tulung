@@ -28,6 +28,10 @@
   button:active{transform:scale(.97)}
   .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000;flex:1}
   .primary:disabled{opacity:.45;box-shadow:none;cursor:default}
+  .result{display:none;margin-top:14px}
+  .file-name{font-family:ui-monospace,monospace;font-size:14px;margin:0 0 10px;
+    overflow-wrap:anywhere}
+  .download{background:#fff;color:var(--ink);width:100%}
   .stats{display:none;gap:10px;margin-top:14px}
   .stat{flex:1;background:#262136;border-radius:14px;padding:12px;min-width:0}
   .stat b{display:block;font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -38,10 +42,6 @@
   summary{cursor:pointer;font-weight:700;color:#f4f1fa}
   details p{margin:8px 0 0}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
-  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;
-    background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;
-    transition:.2s;pointer-events:none;max-width:92vw;text-align:center}
-  .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
@@ -58,6 +58,11 @@
            placeholder="https://example.com">
     <div class="row">
       <button class="primary" id="archive" type="button">Archive</button>
+    </div>
+
+    <div class="result" id="result">
+      <p class="file-name" id="file-name"></p>
+      <button class="download" id="download" type="button">Download ZIP</button>
     </div>
 
     <div class="stats" id="stats">
@@ -78,7 +83,6 @@
   </section>
 </main>
 <footer>&copy; 2026 Tulung &middot; Lisensi MIT</footer>
-<div class="toast" id="toast"></div>
 <script src="app.js"></script>
 </body>
 </html>

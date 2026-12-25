@@ -48,11 +48,16 @@ function isPrivateIp(ip) {
 
 async function validateUrl(raw) {
   let url;
-  try { url = new URL(raw); } catch { throw new Error('URL tidak valid.'); }
+  try { url = new URL(raw); } catch {
+    throw new Error('URL tidak valid. Contoh: https://example.com');
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error('URL harus diawali https:// atau http://');
   }
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!isIP(host) && host !== 'localhost' && !host.includes('.')) {
+    throw new Error('URL tidak valid. Contoh: https://example.com');
+  }
   if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
     throw new Error('URL internal tidak diizinkan.');
   }
@@ -181,7 +186,11 @@ function extFromType(type) {
 function assetName(url, type, used) {
   let base = decodeURIComponent(url.pathname.split('/').pop() || 'asset');
   base = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'asset';
-  if (!/\.[A-Za-z0-9]{1,8}$/.test(base)) base += extFromType(type) || '.bin';
+  const want = extFromType(type);
+  if (!/\.[A-Za-z0-9]{1,8}$/.test(base)) base += want || '.bin';
+  else if ((want === '.css' || want === '.js') && !base.toLowerCase().endsWith(want)) {
+    base = base.replace(/\.[A-Za-z0-9]{1,8}$/, want);
+  }
   let name = base;
   let i = 2;
   while (used.has(name.toLowerCase())) {
@@ -218,6 +227,17 @@ function cssRefs(css) {
 
 const SKIP_RE = /^(data:|blob:|javascript:|mailto:|tel:|#)/i;
 
+// href di HTML menulis & sebagai &amp;. Tanpa didekode, query CSS rusak
+// (amp;modules=...) dan server membalas stub kosong, bukan CSS asli.
+function decodeEntities(s) {
+  return s.replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
+}
+
+function isStubCss(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').trim() === '';
+}
+
 async function archive(rawUrl) {
   const page = await fetchCapped(rawUrl, MAX_HTML, 12000);
   if (!page.type.includes('html') && !page.type.includes('xml') && page.type !== '') {
@@ -228,29 +248,46 @@ async function archive(rawUrl) {
   const files = [];
   const used = new Set();
   const localOf = new Map(); // URL absolut -> nama lokal di assets/
+  const inFlight = new Map(); // URL absolut -> Promise, cegah unduh dobel balapan
   let total = page.body.length;
   let skipped = 0;
+  let failed = 0;
+  let seq = 0;
 
   async function grab(ref, fromUrl) {
     if (!ref || SKIP_RE.test(ref)) return null;
     let abs;
-    try { abs = new URL(ref, fromUrl); } catch { return null; }
+    try { abs = new URL(decodeEntities(ref), fromUrl); } catch { return null; }
     if (abs.protocol !== 'https:' && abs.protocol !== 'http:') return null;
     abs.hash = '';
     if (localOf.has(abs.href)) return localOf.get(abs.href);
-    if (files.length >= MAX_ASSETS || total >= MAX_TOTAL) { skipped++; return null; }
-    try {
-      const got = await fetchCapped(abs.href, MAX_ASSET, 9000);
+    if (inFlight.has(abs.href)) return inFlight.get(abs.href);
+    if (files.length + inFlight.size >= MAX_ASSETS || total >= MAX_TOTAL) {
+      skipped++;
+      return null;
+    }
+    const order = seq++;
+    const job = (async () => {
+      let got = null;
+      for (let attempt = 0; attempt < 2 && !got; attempt++) {
+        try {
+          got = await fetchCapped(abs.href, MAX_ASSET, 9000);
+        } catch {
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 300));
+        }
+      }
+      if (!got) { failed++; return null; }
       if (total + got.body.length > MAX_TOTAL) { skipped++; return null; }
       total += got.body.length;
       const name = assetName(got.url, got.type, used);
       localOf.set(abs.href, name);
-      files.push({ name: `assets/${name}`, data: got.body, url: got.url, type: got.type });
+      files.push({
+        name: `assets/${name}`, data: got.body, url: got.url, type: got.type, order,
+      });
       return name;
-    } catch {
-      skipped++;
-      return null;
-    }
+    })();
+    inFlight.set(abs.href, job);
+    try { return await job; } finally { inFlight.delete(abs.href); }
   }
 
   // Aset dari HTML, enam sekaligus.
@@ -260,8 +297,10 @@ async function archive(rawUrl) {
   }
   // Aset di dalam CSS (font, gambar latar, @import), satu tingkat.
   const cssFiles = files.filter((f) => f.type.includes('css') || f.name.endsWith('.css'));
+  let stubCss = 0;
   for (const f of cssFiles) {
     let css = f.data.toString('utf8');
+    if (isStubCss(css)) stubCss++;
     for (const ref of cssRefs(css)) {
       const local = await grab(ref, f.url);
       if (local) css = css.split(ref).join(local);
@@ -275,23 +314,25 @@ async function archive(rawUrl) {
   for (const ref of refs) {
     if (!ref || SKIP_RE.test(ref)) continue;
     let abs;
-    try { abs = new URL(ref, base); } catch { continue; }
+    try { abs = new URL(decodeEntities(ref), base); } catch { continue; }
     abs.hash = '';
     const name = localOf.get(abs.href);
     if (name) html = html.split(ref).join(`assets/${name}`);
   }
+  files.sort((a, b) => a.order - b.order);
   const zip = buildZip([
     { name: 'index.html', data: Buffer.from(html, 'utf8') },
     ...files.map((f) => ({ name: f.name, data: f.data })),
   ]);
-  return { zip, host: base.hostname, assets: files.length, skipped };
+  return { zip, host: base.hostname, assets: files.length, skipped, failed, stubCss };
 }
 
 export default async function handler(req, res) {
   const origin = req.headers.origin || '';
   if (ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Expose-Headers', 'X-Asset-Count, X-Skipped-Count, Content-Disposition');
+    res.setHeader('Access-Control-Expose-Headers',
+      'X-Asset-Count, X-Skipped-Count, X-Failed-Count, X-Stub-Css-Count, Content-Disposition');
   }
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -304,11 +345,13 @@ export default async function handler(req, res) {
     : req.body?.url;
   if (!url) return res.status(400).json({ error: 'Isi URL website dulu.' });
   try {
-    const { zip, host, assets, skipped } = await archive(String(url));
+    const { zip, host, assets, skipped, failed, stubCss } = await archive(String(url));
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${host}.zip"`);
     res.setHeader('X-Asset-Count', String(assets));
     res.setHeader('X-Skipped-Count', String(skipped));
+    res.setHeader('X-Failed-Count', String(failed));
+    res.setHeader('X-Stub-Css-Count', String(stubCss));
     return res.status(200).send(zip);
   } catch (e) {
     const msg = e?.name === 'TimeoutError' ? 'Situs terlalu lama menjawab.' : (e?.message || 'Gagal mengarsipkan.');
