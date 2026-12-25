@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Preset — Tulung</title>
   <link rel="stylesheet" href="../tulung.css">
+  <link rel="stylesheet" href="../editor.css">
   <style>
     .preset-list{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
     .preset-btn{border:1.5px solid #C4BCCB;background:#E3DEE8;color:#26222E;
@@ -53,6 +54,11 @@
       <div class="preview-box">
         <canvas id="preview" width="540" height="540" aria-label="Pratinjau animasi preset"></canvas>
       </div>
+      <div class="timeline">
+        <span class="tl-label">Timeline</span>
+        <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Geser waktu pratinjau">
+        <output id="scrub-out">0.0 sec</output>
+      </div>
 
       <div class="panel">
         <div class="field">
@@ -94,5 +100,6 @@
   <div id="toast" class="toast" role="status"></div>
   <script src="preset.js"></script>
   <script src="app.js"></script>
+  <script src="../editor.js"></script>
 </body>
 </html>

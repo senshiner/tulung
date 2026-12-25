@@ -329,10 +329,29 @@ function nowT() {
   return playing || exporting ? (performance.now() - startAt) / 1000 : pausedT;
 }
 
+let scrubbing = false;
 function loop() {
-  if (layers.length) drawFrame(nowT());
+  if (playing && !exporting && layers.length && nowT() >= duration) {
+    startAt += duration * 1000;
+  }
+  const t = nowT();
+  if (layers.length) drawFrame(t);
+  if (!scrubbing && layers.length) {
+    const pos = Math.min(t, duration);
+    $('scrub').value = Math.round((pos / duration) * 1000);
+    $('scrub-out').textContent = `${pos.toFixed(1)} sec`;
+  }
   requestAnimationFrame(loop);
 }
+$('scrub').addEventListener('pointerdown', () => { scrubbing = true; });
+window.addEventListener('pointerup', () => { scrubbing = false; });
+$('scrub').addEventListener('input', (e) => {
+  if (exporting) return;
+  pausedT = (Number(e.target.value) / 1000) * duration;
+  playing = false;
+  $('play-btn').textContent = 'Play';
+  $('scrub-out').textContent = `${pausedT.toFixed(1)} sec`;
+});
 requestAnimationFrame(loop);
 
 function buildLayerRows() {
@@ -403,6 +422,7 @@ function refreshChrome() {
   $('stage-empty').hidden = has;
   $('layers-panel').hidden = !has;
   $('ctl-panel').hidden = !has;
+  $('timeline').hidden = !has;
   $('clear-btn').disabled = !has;
   $('play-btn').disabled = !has;
   $('export-btn').disabled = !has || !pickMime();
@@ -519,6 +539,7 @@ function exportVideo() {
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
   const btn = $('export-btn');
   exporting = true;
+  $('scrub').disabled = true;
   if (!playing) startAt = performance.now() - pausedT * 1000;
   btn.disabled = true;
   setStatus(`Merekam ${duration} detik…`);
@@ -531,6 +552,7 @@ function exportVideo() {
   });
   rec.addEventListener('stop', () => {
     exporting = false;
+    $('scrub').disabled = false;
     btn.disabled = false;
     stream.getTracks().forEach((track) => track.stop());
     const blob = new Blob(chunks, { type: mime.split(';')[0] });

@@ -104,13 +104,26 @@
     ctx.restore();
   }
 
+  var scrubbing = false;
   function loop(now) {
     var t = playing
       ? ((now - startAt) / (duration() * 1000)) % 1
       : pausedAt;
     draw(t);
+    if (!scrubbing) {
+      $('scrub').value = Math.round(t * 1000);
+      $('scrub-out').textContent = (t * duration()).toFixed(1) + ' sec';
+    }
     requestAnimationFrame(loop);
   }
+  $('scrub').addEventListener('pointerdown', function () { scrubbing = true; });
+  window.addEventListener('pointerup', function () { scrubbing = false; });
+  $('scrub').addEventListener('input', function () {
+    pausedAt = Number(this.value) / 1000;
+    playing = false;
+    $('play-btn').textContent = 'Play';
+    $('scrub-out').textContent = (pausedAt * duration()).toFixed(1) + ' sec';
+  });
 
   $('play-btn').textContent = playing ? 'Pause' : 'Play';
   $('play-btn').addEventListener('click', function () {

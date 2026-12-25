@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bulk Vector — Tulung</title>
   <link rel="stylesheet" href="../tulung.css">
+  <link rel="stylesheet" href="../editor.css">
   <style>
     .file-list{list-style:none;margin:0;padding:0}
     .file-row{display:flex;align-items:center;gap:10px;padding:10px 2px;
@@ -54,6 +55,7 @@
       </div>
 
       <div class="panel" id="list-panel" hidden>
+        <div class="progress-track" id="progress" hidden><div class="progress-fill" id="progress-fill"></div></div>
         <ul class="file-list" id="file-list"></ul>
       </div>
 
@@ -86,5 +88,6 @@
   </main>
   <div id="toast" class="toast" role="status"></div>
   <script type="module" src="app.js"></script>
+  <script src="../editor.js"></script>
 </body>
 </html>

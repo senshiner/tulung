@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Motion2D — Tulung</title>
   <link rel="stylesheet" href="../tulung.css">
+  <link rel="stylesheet" href="../editor.css">
   <style>
     .stage-wrap{border-radius:var(--radius);overflow:hidden;background:#E3DEE8;
       display:grid;place-items:center;padding:10px}
@@ -78,6 +79,12 @@
         <canvas id="stage" width="720" height="720" hidden></canvas>
       </div>
 
+      <div class="timeline" id="timeline" hidden>
+        <span class="tl-label">Timeline</span>
+        <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Geser waktu pratinjau">
+        <output id="scrub-out">0.0 sec</output>
+      </div>
+
       <div class="panel" id="layers-panel" hidden>
         <h2>Layers</h2>
         <p class="hint">Pola gerak dan rig tiap layer. Urutan file: bawah ke atas.</p>
@@ -118,5 +125,6 @@
   </main>
   <div class="toast" id="toast"></div>
   <script src="app.js"></script>
+  <script src="../editor.js"></script>
 </body>
 </html>
