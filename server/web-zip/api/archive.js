@@ -183,13 +183,24 @@ function extFromType(type) {
   return map[type] || '';
 }
 
-function assetName(url, type, used) {
+const MEDIA_EXT_RE = /\.(png|jpe?g|gif|webp|svg|ico|avif|bmp|woff2?|ttf|otf|eot)$/i;
+function isMedia(url, type) {
+  return MEDIA_EXT_RE.test(url.pathname) ||
+    (type && (type.startsWith('image/') || type.startsWith('font/') ||
+      type.includes('font')));
+}
+
+function assetName(url, type, used, rename, seq) {
   let base = decodeURIComponent(url.pathname.split('/').pop() || 'asset');
   base = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'asset';
   const want = extFromType(type);
   if (!/\.[A-Za-z0-9]{1,8}$/.test(base)) base += want || '.bin';
   else if ((want === '.css' || want === '.js') && !base.toLowerCase().endsWith(want)) {
     base = base.replace(/\.[A-Za-z0-9]{1,8}$/, want);
+  }
+  if (rename) {
+    const dot = base.lastIndexOf('.');
+    base = `asset-${seq + 1}${dot > 0 ? base.slice(dot).toLowerCase() : ''}`;
   }
   let name = base;
   let i = 2;
@@ -238,7 +249,7 @@ function isStubCss(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').trim() === '';
 }
 
-async function archive(rawUrl) {
+async function archive(rawUrl, opts = {}) {
   const page = await fetchCapped(rawUrl, MAX_HTML, 12000);
   if (!page.type.includes('html') && !page.type.includes('xml') && page.type !== '') {
     throw new Error('URL itu bukan halaman web HTML.');
@@ -246,12 +257,13 @@ async function archive(rawUrl) {
   let html = page.body.toString('utf8');
   const base = page.url;
   const files = [];
-  const used = new Set();
+  const used = new Set(opts.flatten ? ['index.html'] : []);
   const localOf = new Map(); // URL absolut -> nama lokal di assets/
   const inFlight = new Map(); // URL absolut -> Promise, cegah unduh dobel balapan
   let total = page.body.length;
   let skipped = 0;
   let failed = 0;
+  let removed = 0;
   let seq = 0;
 
   async function grab(ref, fromUrl) {
@@ -260,6 +272,7 @@ async function archive(rawUrl) {
     try { abs = new URL(decodeEntities(ref), fromUrl); } catch { return null; }
     if (abs.protocol !== 'https:' && abs.protocol !== 'http:') return null;
     abs.hash = '';
+    if (opts.removeMedia && isMedia(abs, '')) { removed++; return null; }
     if (localOf.has(abs.href)) return localOf.get(abs.href);
     if (inFlight.has(abs.href)) return inFlight.get(abs.href);
     if (files.length + inFlight.size >= MAX_ASSETS || total >= MAX_TOTAL) {
@@ -277,12 +290,14 @@ async function archive(rawUrl) {
         }
       }
       if (!got) { failed++; return null; }
+      if (opts.removeMedia && isMedia(got.url, got.type)) { removed++; return null; }
       if (total + got.body.length > MAX_TOTAL) { skipped++; return null; }
       total += got.body.length;
-      const name = assetName(got.url, got.type, used);
+      const name = assetName(got.url, got.type, used, opts.renameAssets, order);
       localOf.set(abs.href, name);
       files.push({
-        name: `assets/${name}`, data: got.body, url: got.url, type: got.type, order,
+        name: opts.flatten ? name : `assets/${name}`,
+        data: got.body, url: got.url, type: got.type, order,
       });
       return name;
     })();
@@ -308,8 +323,9 @@ async function archive(rawUrl) {
     f.data = Buffer.from(css, 'utf8');
   }
   // Tulis ulang referensi di HTML ke file lokal.
+  const prefix = opts.flatten ? '' : 'assets/';
   for (const [abs, name] of localOf) {
-    html = html.split(abs).join(`assets/${name}`);
+    html = html.split(abs).join(`${prefix}${name}`);
   }
   for (const ref of refs) {
     if (!ref || SKIP_RE.test(ref)) continue;
@@ -317,14 +333,14 @@ async function archive(rawUrl) {
     try { abs = new URL(decodeEntities(ref), base); } catch { continue; }
     abs.hash = '';
     const name = localOf.get(abs.href);
-    if (name) html = html.split(ref).join(`assets/${name}`);
+    if (name) html = html.split(ref).join(`${prefix}${name}`);
   }
   files.sort((a, b) => a.order - b.order);
   const zip = buildZip([
     { name: 'index.html', data: Buffer.from(html, 'utf8') },
     ...files.map((f) => ({ name: f.name, data: f.data })),
   ]);
-  return { zip, host: base.hostname, assets: files.length, skipped, failed, stubCss };
+  return { zip, host: base.hostname, assets: files.length, skipped, failed, stubCss, removed };
 }
 
 export default async function handler(req, res) {
@@ -332,7 +348,7 @@ export default async function handler(req, res) {
   if (ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Expose-Headers',
-      'X-Asset-Count, X-Skipped-Count, X-Failed-Count, X-Stub-Css-Count, Content-Disposition');
+      'X-Asset-Count, X-Skipped-Count, X-Failed-Count, X-Stub-Css-Count, X-Removed-Count, Content-Disposition');
   }
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -340,18 +356,25 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Pakai POST.' });
-  const url = typeof req.body === 'string'
-    ? (() => { try { return JSON.parse(req.body).url; } catch { return null; } })()
-    : req.body?.url;
+  const body = typeof req.body === 'string'
+    ? (() => { try { return JSON.parse(req.body); } catch { return null; } })()
+    : req.body;
+  const url = body?.url;
+  const opts = {
+    renameAssets: body?.renameAssets === true,
+    removeMedia: body?.removeMedia === true,
+    flatten: body?.flatten === true,
+  };
   if (!url) return res.status(400).json({ error: 'Isi URL website dulu.' });
   try {
-    const { zip, host, assets, skipped, failed, stubCss } = await archive(String(url));
+    const { zip, host, assets, skipped, failed, stubCss, removed } = await archive(String(url), opts);
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${host}.zip"`);
     res.setHeader('X-Asset-Count', String(assets));
     res.setHeader('X-Skipped-Count', String(skipped));
     res.setHeader('X-Failed-Count', String(failed));
     res.setHeader('X-Stub-Css-Count', String(stubCss));
+    res.setHeader('X-Removed-Count', String(removed));
     return res.status(200).send(zip);
   } catch (e) {
     const msg = e?.name === 'TimeoutError' ? 'Situs terlalu lama menjawab.' : (e?.message || 'Gagal mengarsipkan.');
