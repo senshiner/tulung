@@ -22,20 +22,39 @@
   input[type=url]{width:100%;font:inherit;color:#f4f1fa;background:#262136;
     border:1.5px solid #4a4460;border-radius:14px;padding:13px 14px}
   input[type=url]:focus{outline:2px solid var(--purple);outline-offset:1px}
+  .options{margin:16px 0 0;display:grid;gap:10px}
+  .option{display:flex;align-items:center;gap:12px;background:#262136;
+    border:1.5px solid #4a4460;border-radius:14px;padding:12px 14px;cursor:pointer;
+    font-weight:600;min-height:48px}
+  .option input{width:20px;height:20px;accent-color:var(--purple);flex:none;margin:0}
   .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
   button{font:inherit;font-weight:700;border-radius:999px;padding:11px 22px;cursor:pointer;
-         border:2px solid var(--ink);transition:transform .08s}
+         border:2px solid var(--ink);transition:transform .08s;min-height:48px}
   button:active{transform:scale(.97)}
   .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000;flex:1}
   .primary:disabled{opacity:.45;box-shadow:none;cursor:default}
-  .result{display:none;margin-top:14px}
-  .file-name{font-family:ui-monospace,monospace;font-size:14px;margin:0 0 10px;
-    overflow-wrap:anywhere}
-  .download{background:#fff;color:var(--ink);width:100%}
-  .stats{display:none;gap:10px;margin-top:14px}
-  .stat{flex:1;background:#262136;border-radius:14px;padding:12px;min-width:0}
-  .stat b{display:block;font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .stat span{color:#b9b3c9;font-size:13px}
+  .panel{display:none;margin-top:16px;background:#100e18;border:1.5px solid #4a4460;
+    border-radius:16px;padding:14px}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    font-family:ui-monospace,monospace;font-size:13px;letter-spacing:.08em}
+  .panel-state{font-weight:800;color:#ffd166}
+  .panel-state.done{color:#7ee2a8}
+  .panel-state.fail{color:#ff9db1}
+  .elapsed{color:#b9b3c9}
+  .log{font-family:ui-monospace,monospace;font-size:13px;line-height:1.7;
+    margin:10px 0 0;padding:0;list-style:none;color:#d8d2ea;overflow-wrap:anywhere}
+  .log .t{color:#8f87a8}
+  .result{display:none;margin-top:16px;background:#262136;border:1.5px solid #4a4460;
+    border-radius:16px;padding:16px}
+  .result-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .file-name{font-family:ui-monospace,monospace;font-size:15px;font-weight:700;
+    margin:0;overflow-wrap:anywhere}
+  .ready{flex:none;background:#1d3a28;color:#7ee2a8;font-size:12px;font-weight:800;
+    letter-spacing:.1em;border-radius:999px;padding:5px 12px}
+  .meta{color:#b9b3c9;font-size:14px;margin:8px 0 0;line-height:1.6}
+  .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .download{background:#fff;color:var(--ink);flex:1}
+  .share{background:transparent;color:#f4f1fa;border-color:#4a4460}
   .status{color:#b9b3c9;margin:14px 0 0;min-height:20px}
   .status.err{color:#ff9db1}
   details{margin-top:16px;color:#b9b3c9;font-size:14px}
@@ -56,25 +75,46 @@
     <label class="field" for="url">Website URL</label>
     <input type="url" id="url" inputmode="url" autocomplete="off" spellcheck="false"
            placeholder="https://example.com">
+
+    <div class="options">
+      <label class="option"><input type="checkbox" id="opt-rename"> Rename assets</label>
+      <label class="option"><input type="checkbox" id="opt-remove"> Remove images &amp; fonts</label>
+      <label class="option"><input type="checkbox" id="opt-flatten"> Flatten folders</label>
+    </div>
+
     <div class="row">
-      <button class="primary" id="archive" type="button">Archive</button>
+      <button class="primary" id="archive" type="button">Continue</button>
+    </div>
+
+    <div class="panel" id="panel" aria-live="polite">
+      <div class="panel-head">
+        <span class="panel-state" id="panel-state">PROCESSING</span>
+        <span class="elapsed" id="elapsed">0.0s</span>
+      </div>
+      <ul class="log" id="log"></ul>
     </div>
 
     <div class="result" id="result">
-      <p class="file-name" id="file-name"></p>
-      <button class="download" id="download" type="button">Download ZIP</button>
+      <div class="result-top">
+        <p class="file-name" id="file-name"></p>
+        <span class="ready">READY</span>
+      </div>
+      <p class="meta" id="meta"></p>
+      <div class="actions">
+        <button class="download" id="download" type="button">Download ZIP</button>
+        <button class="share" id="share" type="button" hidden>Share</button>
+      </div>
     </div>
 
-    <div class="stats" id="stats">
-      <div class="stat"><b id="stat-assets">0</b><span>aset ikut</span></div>
-      <div class="stat"><b id="stat-size">0 KB</b><span>ZIP size</span></div>
-    </div>
     <p class="status" id="status" role="status"></p>
 
     <details>
       <summary>Archive Contents</summary>
       <p>ZIP berisi index.html dan folder assets: CSS, JavaScript, gambar, dan font
          halaman itu. Link di dalam HTML ditulis ulang ke file lokal.</p>
+      <p>Rename assets mengganti nama aset jadi asset-1, asset-2, dan seterusnya.
+         Remove images &amp; fonts membuang gambar dan font dari ZIP.
+         Flatten folders menaruh semua file di akar ZIP, tanpa folder assets.</p>
       <p>Satu halaman saja, bukan seluruh website. Halaman yang butuh login atau
          dirender JavaScript penuh bisa tidak utuh. Maksimal 100 aset, total 25 MB.</p>
       <p>URL diproses server Tulung karena browser tidak bisa mengambil website lain.
