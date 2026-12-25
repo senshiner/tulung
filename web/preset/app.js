@@ -6,6 +6,8 @@
   var ctx = canvas.getContext('2d');
   var current = 'zoom-beat';
   var content = 'both';
+  var fitMode = 'contain';
+  var imageTransparent = false;
   var imageEl = null, imageUrl = null;
   var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var startAt = performance.now(), pausedAt = 0.65, toastTimer = null;
@@ -90,7 +92,8 @@
     ctx.translate(w / 2 + m.dx * w, h / 2 + m.dy * h);
     ctx.rotate(m.rotation * Math.PI / 180);
     ctx.scale(m.scale, m.scale);
-    ctx.fillStyle = content === 'text' ? '#EDE6DA' : '#E3DEE8';
+    ctx.fillStyle = content === 'text' ? '#EDE6DA'
+      : imageTransparent ? '#2A2438' : '#E3DEE8';
     roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.08);
     ctx.fill();
     if (content !== 'text') {
@@ -98,9 +101,21 @@
       roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.08);
       ctx.clip();
       if (imageEl) {
-        var cover = Math.max(cardW / imageEl.naturalWidth,
-          cardH / imageEl.naturalHeight);
-        var iw = imageEl.naturalWidth * cover, ih = imageEl.naturalHeight * cover;
+        if (imageTransparent) {
+          var sq = Math.max(8, cardW / 18);
+          for (var yy = -cardH / 2; yy < cardH / 2; yy += sq) {
+            for (var xx = -cardW / 2; xx < cardW / 2; xx += sq) {
+              var odd = (Math.round((xx + cardW / 2) / sq) +
+                Math.round((yy + cardH / 2) / sq)) % 2;
+              ctx.fillStyle = odd ? '#2A2438' : '#453B63';
+              ctx.fillRect(xx, yy, sq, sq);
+            }
+          }
+        }
+        var fitScale = fitMode === 'cover'
+          ? Math.max(cardW / imageEl.naturalWidth, cardH / imageEl.naturalHeight)
+          : Math.min(cardW / imageEl.naturalWidth, cardH / imageEl.naturalHeight);
+        var iw = imageEl.naturalWidth * fitScale, ih = imageEl.naturalHeight * fitScale;
         ctx.drawImage(imageEl, -iw / 2, -ih / 2, iw, ih);
       } else {
         ctx.fillStyle = '#655E70';
@@ -191,9 +206,26 @@
       if (imageUrl) URL.revokeObjectURL(imageUrl);
       imageUrl = url;
       imageEl = img;
+      imageTransparent = false;
+      try {
+        var probe = document.createElement('canvas');
+        probe.width = Math.min(64, img.naturalWidth);
+        probe.height = Math.max(1, Math.round(probe.width *
+          img.naturalHeight / img.naturalWidth));
+        var pctx = probe.getContext('2d');
+        pctx.drawImage(img, 0, 0, probe.width, probe.height);
+        var data = pctx.getImageData(0, 0, probe.width, probe.height).data;
+        for (var i = 3; i < data.length; i += 4) {
+          if (data[i] < 250) { imageTransparent = true; break; }
+        }
+      } catch (e) { imageTransparent = false; }
+      if (imageTransparent) {
+        fitMode = 'contain';
+        document.querySelector('input[name="fit"][value="contain"]').checked = true;
+      }
       $('image-name').textContent = file.name;
       $('remove-image').disabled = false;
-      say('Gambar masuk pratinjau.');
+      say(imageTransparent ? 'Gambar transparan tampil utuh, Contain aktif.' : 'Gambar masuk pratinjau.');
     };
     img.onerror = function () {
       URL.revokeObjectURL(url);
@@ -203,6 +235,7 @@
   });
   $('remove-image').addEventListener('click', function () {
     imageEl = null;
+    imageTransparent = false;
     if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = null;
     $('image-name').textContent = 'Belum ada gambar.';
@@ -210,6 +243,9 @@
     say('Gambar dihapus dari pratinjau.');
   });
 
+  document.querySelectorAll('input[name="fit"]').forEach(function (radio) {
+    radio.addEventListener('change', function () { fitMode = this.value; });
+  });
   $('canvas-size').addEventListener('change', fitCanvas);
   $('duration').addEventListener('change', function () { startAt = performance.now(); });
 
@@ -222,7 +258,10 @@
         text: $('text').value,
         width: size.width,
         height: size.height,
-        duration: duration()
+        duration: duration(),
+        fit: fitMode,
+        imageWidth: imageEl ? imageEl.naturalWidth : 0,
+        imageHeight: imageEl ? imageEl.naturalHeight : 0
       });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([result.xml], { type: 'text/xml' }));

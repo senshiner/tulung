@@ -1351,3 +1351,68 @@ detailInput.addEventListener('input', onSlider);
 drop.addEventListener('drop', function (event) {
   loadFile(event.dataTransfer.files[0]);
 });
+
+
+// Hapus background pintar: model matting ringan jalan di browser.
+// Model diunduh sekali lalu cache browser, gambar tidak ke server.
+var removeBgBtn = document.getElementById('remove-bg');
+var removeBgPipe = null;
+function syncRemoveBg() {
+  removeBgBtn.disabled = !sourceCanvas;
+}
+new MutationObserver(syncRemoveBg).observe(splitBtn,
+  { attributes: true, attributeFilter: ['disabled'] });
+removeBgBtn.addEventListener('click', async function () {
+  if (!sourceCanvas) return;
+  var started = performance.now();
+  removeBgBtn.disabled = true;
+  progressBox.classList.add('show');
+  progressBar.style.width = '4%';
+  say('Menyiapkan model hapus background, unduhan pertama sekitar 26 MB.');
+  try {
+    if (!removeBgPipe) {
+      var lib = await import(
+        'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
+      removeBgPipe = await lib.pipeline('background-removal', 'Xenova/modnet', {
+        dtype: 'fp32',
+        progress_callback: function (info) {
+          if (info && info.status === 'progress' && info.total) {
+            var pct = Math.round(info.loaded / info.total * 100);
+            progressBar.style.width = Math.max(4, pct) + '%';
+            say('Mengunduh model ' + pct + '%.');
+          }
+        }
+      });
+    }
+    progressBar.style.width = '92%';
+    say('Memisahkan subjek dari latar.');
+    var url = sourceCanvas.toDataURL('image/png');
+    var output = await removeBgPipe(url);
+    var raw = Array.isArray(output) ? output[0] : output;
+    var out = document.createElement('canvas');
+    out.width = raw.width;
+    out.height = raw.height;
+    var imageData = new ImageData(
+      new Uint8ClampedArray(raw.data), raw.width, raw.height);
+    out.getContext('2d').putImageData(imageData, 0, 0);
+    characterCanvas = out;
+    var charCanvas = document.getElementById('char-canvas');
+    charCanvas.width = out.width;
+    charCanvas.height = out.height;
+    charCanvas.getContext('2d').drawImage(out, 0, 0);
+    document.getElementById('char-info').textContent =
+      out.width + ' × ' + out.height + ' px, PNG transparan.';
+    document.getElementById('char-preview').hidden = false;
+    progressBar.style.width = '100%';
+    var secs = ((performance.now() - started) / 1000).toFixed(1);
+    say('Background terhapus dalam ' + secs + ' detik. Periksa tepi, lalu Download PNG.');
+  } catch (err) {
+    say('Hapus background gagal. Periksa koneksi untuk unduhan model, lalu coba lagi.', true);
+  } finally {
+    setTimeout(function () {
+      progressBox.classList.remove('show');
+      progressBar.style.width = '0';
+    }, 600);
+    syncRemoveBg();
+  }
+});
