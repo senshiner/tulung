@@ -15,8 +15,13 @@
     .preset-btn input[type="radio"]{accent-color:var(--accent);width:16px;height:16px;margin:0}
     .preset-btn:has(input:checked) input[type="radio"]{accent-color:#F7F3EC}
     .preview-box{border-radius:var(--radius);overflow:hidden;background:#E3DEE8;
-      display:grid;place-items:center;padding:12px}
+      display:grid;place-items:center;padding:10px;min-height:0}
     .preview-box canvas{display:block;max-width:100%;border-radius:10px}
+    .preview-box:not(.zoomed) canvas{width:min(100%,380px)!important;height:auto!important}
+    .content-list{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+    .image-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .image-name{color:#655E70;font-size:13px;overflow-wrap:anywhere}
+    .note{color:#655E70;font-size:13px;margin:10px 0 0}
     .field{margin-bottom:16px}
     .field:last-child{margin-bottom:4px}
     .field label{display:block;font-weight:600;margin-bottom:6px}
@@ -47,7 +52,7 @@
       <a class="back" href="../">&lsaquo; Tools</a>
 <div class="mascot-row"><div>      <p class="eyebrow" style="margin:16px 0 0">Area kerja · Editing</p>
       <h1>Preset</h1>
-      <p class="lead">Pilih gerak, ganti teks, ekspor.</p></div><img class="mascot" src="../mascot/preset.webp?v=2" alt="Noda berpose gerakan preset" width="560" height="700" loading="lazy"></div>
+      <p class="lead">Pilih gerak, masukkan gambar atau teks, ekspor.</p></div><img class="mascot" src="../mascot/preset.webp?v=2" alt="Noda berpose gerakan preset" width="560" height="700" loading="lazy"></div>
 
       <div class="preset-list" id="preset-list" role="group" aria-label="Preset"></div>
 
@@ -62,6 +67,24 @@
 
       <div class="panel">
         <div class="field">
+          <label>Content</label>
+          <div class="content-list" role="group" aria-label="Content">
+            <label class="preset-btn"><input type="radio" name="content" value="image">Image</label>
+            <label class="preset-btn"><input type="radio" name="content" value="both" checked>Image + Text</label>
+            <label class="preset-btn"><input type="radio" name="content" value="text">Text</label>
+          </div>
+        </div>
+        <div class="field" id="image-field">
+          <label>Image</label>
+          <div class="image-row">
+            <label class="btn btn-ghost" for="image-input">Choose Image</label>
+            <input id="image-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+            <button id="remove-image" class="btn btn-ghost" type="button" disabled>Remove</button>
+            <span id="image-name" class="image-name">Belum ada gambar.</span>
+          </div>
+          <p class="note">Gambar tampil di pratinjau. XML membawa layer Image, gambar diganti di Color &amp; Fill sesudah impor.</p>
+        </div>
+        <div class="field" id="text-field">
           <label for="text">Text</label>
           <input id="text" type="text" maxlength="40" value="Teks kamu" autocomplete="off">
         </div>

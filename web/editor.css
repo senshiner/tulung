@@ -39,7 +39,8 @@
 .timeline .tl-label{font-weight:700;font-size:13px;color:#26222E}
 
 /* Aksi utama menempel di bawah area kerja, selalu terjangkau jempol. */
-.actions,.row.actions{position:sticky;bottom:10px;z-index:5;
+.actions,.row.actions{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;
+  margin-bottom:12px;
   background:rgba(247,243,236,.94);border:1.5px solid var(--line,#C4BCCB);
   border-radius:18px;padding:10px;backdrop-filter:blur(4px)}
 .actions .btn,.actions button{flex:1}
