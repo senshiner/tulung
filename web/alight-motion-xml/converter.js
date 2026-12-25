@@ -7,9 +7,9 @@
       throw new Error('File tidak terbaca. Pakai file SVG.');
     }
     var head = svgText.match(/<svg[^>]*>/i)[0];
-    var vb = head.match(/viewBox\s*=\s*"([^"]+)"/i);
-    var w = head.match(/\bwidth\s*=\s*"([\d.]+)/i);
-    var h = head.match(/\bheight\s*=\s*"([\d.]+)/i);
+    var vb = head.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+    var w = head.match(/\bwidth\s*=\s*["']([\d.]+)/i);
+    var h = head.match(/\bheight\s*=\s*["']([\d.]+)/i);
     var box = vb ? vb[1].trim().split(/[\s,]+/).map(Number) : null;
     var width = box ? box[2] : (w ? Number(w[1]) : 0);
     var height = box ? box[3] : (h ? Number(h[1]) : 0);
@@ -22,9 +22,9 @@
     var m;
     while ((m = re.exec(svgText)) !== null) {
       var tag = m[0];
-      var d = tag.match(/\bd\s*=\s*"([^"]+)"/i);
+      var d = tag.match(/\bd\s*=\s*["']([^"']+)["']/i);
       if (!d) continue;
-      var fill = tag.match(/\bfill\s*=\s*"([^"]+)"/i);
+      var fill = tag.match(/\bfill\s*=\s*["']([^"']+)["']/i);
       var style = tag.match(/fill\s*:\s*([^;"]+)/i);
       var color = normalizeColor(fill ? fill[1] : (style ? style[1] : '#000000'));
       if (!color) continue; // fill none
@@ -37,16 +37,22 @@
   function normalizeColor(c) {
     c = String(c).trim().toLowerCase();
     if (c === 'none' || c === 'transparent') return '';
-    var hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+    var named = { red: '#ff0000', green: '#008000', blue: '#0000ff',
+      yellow: '#ffff00', orange: '#ffa500', purple: '#800080',
+      pink: '#ffc0cb', brown: '#a52a2a', gray: '#808080', grey: '#808080',
+      black: '#000000', white: '#ffffff', cyan: '#00ffff', magenta: '#ff00ff' };
+    if (named[c]) return named[c];
+    var hex = c.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/);
     if (hex) {
       var s = hex[1];
-      if (s.length === 3) s = s.split('').map(function (x) { return x + x; }).join('');
+      if (s.length <= 4) s = s.slice(0, 3).split('').map(function (x) { return x + x; }).join('');
+      else s = s.slice(0, 6);
       return '#' + s;
     }
     var rgb = c.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
     if (rgb) {
       return '#' + [rgb[1], rgb[2], rgb[3]].map(function (v) {
-        return Number(v).toString(16).padStart(2, '0');
+        return Math.min(255, Number(v)).toString(16).padStart(2, '0');
       }).join('');
     }
     return '#000000';

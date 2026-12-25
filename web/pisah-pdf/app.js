@@ -61,6 +61,7 @@ modeCards.forEach((card) => {
     modeCards.forEach((c) => c.classList.remove('selected'));
     card.classList.add('selected');
     rangesGroup.style.display = selectedMode() === 'custom' ? 'block' : 'none';
+    resultSection.style.display = 'none';
   });
 });
 
@@ -83,8 +84,9 @@ async function addFile(fileListInput) {
     pdf.pages = jumlah_halaman(pdf.data);
     fileInfo.textContent =
       `${pdf.name} (${formatSize(pdf.data.length)} · ${pdf.pages} halaman)`;
-  } catch {
-    // Jumlah halaman hanya info tampilan; split tetap bisa jalan.
+  } catch (error) {
+    showError(`File tidak terbaca: ${String(error).replace(/\.+$/, '')}.`);
+    convertBtn.disabled = true;
   }
 }
 
@@ -109,8 +111,15 @@ function resultNames(mode, count) {
     return Array.from({ length: count }, (_, i) => `page-${i + 1}.pdf`);
   }
   const groups = rangesInput.value.split(',').map((g) => g.trim()).filter(Boolean);
-  return Array.from({ length: count }, (_, i) =>
-    groups[i] ? `pages-${groups[i].replace(/\s+/g, '')}.pdf` : `pages-${i + 1}.pdf`);
+  const used = new Set();
+  return Array.from({ length: count }, (_, i) => {
+    const base = groups[i] ? `pages-${groups[i].replace(/\s+/g, '')}` : `pages-${i + 1}`;
+    let name = `${base}.pdf`;
+    let n = 2;
+    while (used.has(name)) { name = `${base}-${n}.pdf`; n += 1; }
+    used.add(name);
+    return name;
+  });
 }
 
 // ZIP metode store (tanpa kompresi), cukup untuk membungkus PDF hasil
@@ -173,6 +182,7 @@ function zipStore(files) {
     { type: 'application/zip' });
 }
 
+rangesInput.addEventListener('input', () => { resultSection.style.display = 'none'; });
 downloadAllBtn.addEventListener('click', () => {
   if (!resultFiles.length) return;
   const url = URL.createObjectURL(zipStore(resultFiles));
@@ -225,6 +235,7 @@ convertBtn.addEventListener('click', async () => {
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
+    resultSection.style.display = 'none';
     showError(`Gagal memisahkan PDF: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
   } finally {
     loadingEl.style.display = 'none';

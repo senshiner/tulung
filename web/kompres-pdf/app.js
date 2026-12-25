@@ -99,8 +99,9 @@ convertBtn.addEventListener('click', async () => {
     const pdfBytes = kompres_pdf(pdf.data);
     const before = pdf.data.length;
     const after = pdfBytes.length;
-    const percent = Math.max(0, Math.round((1 - after / before) * 100));
-    sizeInfo.textContent = `Ukuran awal ${formatSize(before)} -> hasil ${formatSize(after)} (turun ${percent}%).`;
+    const percent = Math.round((1 - after / before) * 100);
+    const note = percent > 0 ? `turun ${percent}%` : percent < 0 ? `naik ${-percent}%, file sudah optimal` : 'ukuran sama, file sudah optimal';
+    sizeInfo.textContent = `Ukuran awal ${formatSize(before)} -> hasil ${formatSize(after)} (${note}).`;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     pdfUrl = URL.createObjectURL(blob);
@@ -110,6 +111,7 @@ convertBtn.addEventListener('click', async () => {
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
+    resultSection.style.display = 'none';
     showError(`Gagal mengompres PDF: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
   } finally {
     loadingEl.style.display = 'none';

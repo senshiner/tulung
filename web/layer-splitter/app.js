@@ -74,6 +74,9 @@ var COLOR_NAMES = [
 ];
 
 function colorName(r, g, b) {
+  if (Math.max(r, g, b) - Math.min(r, g, b) < 18) {
+    return Math.max(r, g, b) < 45 ? 'Hitam' : Math.min(r, g, b) > 225 ? 'Putih' : 'Abu';
+  }
   var best = 'Warna';
   var bestDist = Infinity;
   for (var i = 0; i < COLOR_NAMES.length; i++) {
@@ -716,9 +719,12 @@ function zipStore(files) {
 
 downloadAllBtn.addEventListener('click', function () {
   if (!layers.length) return;
+  var zipName = baseName + '-layers.zip';
+  var zipToken = loadToken;
+  var snapshot = layers.slice();
   downloadAllBtn.disabled = true;
   say('Membuat ZIP.');
-  var pending = layers.map(function (layer) {
+  var pending = snapshot.map(function (layer) {
     return new Promise(function (resolve, reject) {
       layer.canvas.toBlob(function (blob) {
         if (!blob) { reject(new Error('png')); return; }
@@ -732,12 +738,14 @@ downloadAllBtn.addEventListener('click', function () {
     });
   });
   Promise.all(pending).then(function (files) {
-    saveBlob(zipStore(files), baseName + '-layers.zip');
+    saveBlob(zipStore(files), zipName);
+    if (zipToken !== loadToken) return;
     say('ZIP siap diunduh.');
     showToast('ZIP siap diunduh.');
-    downloadAllBtn.disabled = false;
+    downloadAllBtn.disabled = layers.length === 0;
   }).catch(function () {
-    downloadAllBtn.disabled = false;
+    if (zipToken !== loadToken) return;
+    downloadAllBtn.disabled = layers.length === 0;
     say('Gagal membuat ZIP. Coba lagi.', true);
   });
 });
@@ -785,6 +793,7 @@ document.querySelectorAll('#presets button').forEach(function (btn) {
     document.querySelectorAll('#presets button').forEach(function (b) {
       b.classList.toggle('active', b === btn);
     });
+    clearTimeout(debounceTimer);
     colorsInput.value = btn.dataset.colors;
     detailInput.value = btn.dataset.detail;
     document.getElementById('colors-out').textContent = colorsInput.value;

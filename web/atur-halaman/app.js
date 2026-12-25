@@ -54,6 +54,7 @@ function isPdfFile(file) {
 }
 
 function renderPages() {
+  resultSection.style.display = 'none';
   pageGrid.innerHTML = '';
   order.forEach((page, index) => {
     const card = document.createElement('div');
@@ -155,6 +156,8 @@ async function addFile(fileListInput) {
     order = Array.from({ length: pdf.pages }, (_, i) => i + 1);
     renderPages();
   } catch (error) {
+    order = [];
+    renderPages();
     showError(`File tidak terbaca: ${String(error).replace(/\.+$/, '')}.`);
     convertBtn.disabled = true;
   }
@@ -190,7 +193,7 @@ convertBtn.addEventListener('click', async () => {
   convertBtn.disabled = true;
   loadingEl.style.display = 'block';
   try {
-    const { atur_halaman } = await loadWasm();
+    const { atur_halaman, jumlah_halaman } = await loadWasm();
     const orderText = orderInput.value.trim() || order.join(',');
     const pdfBytes = atur_halaman(pdf.data, orderText);
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -199,7 +202,7 @@ convertBtn.addEventListener('click', async () => {
     downloadLink.href = pdfUrl;
     downloadLink.download = `${outputName()}.pdf`;
     resultSummary.innerHTML = '';
-    [`${order.length} halaman`, formatSize(pdfBytes.length)].forEach((text) => {
+    [`${jumlah_halaman(pdfBytes)} halaman`, formatSize(pdfBytes.length)].forEach((text) => {
       const chip = document.createElement('span');
       chip.className = 'chip';
       chip.textContent = text;
@@ -208,6 +211,7 @@ convertBtn.addEventListener('click', async () => {
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
+    resultSection.style.display = 'none';
     showError(`Gagal mengatur halaman: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
   } finally {
     loadingEl.style.display = 'none';

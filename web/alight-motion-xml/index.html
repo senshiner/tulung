@@ -120,6 +120,9 @@
   }
   function load(f) {
     if (!f) return;
+    svgText = null; btn.disabled = true; clear.hidden = true;
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('stats').style.display = 'none';
     if (!/\.svg$/i.test(f.name) && f.type !== 'image/svg+xml') {
       say('File tidak terbaca. Pakai file SVG.', true); return;
     }
@@ -141,7 +144,7 @@
         svgText = null; btn.disabled = true;
         say(e.message, true);
       }
-    });
+    }).catch(function () { say('File tidak terbaca. Pakai file SVG.', true); });
   }
   document.getElementById('pick').addEventListener('click', function () { file.click(); });
   file.addEventListener('change', function () { load(file.files[0]); file.value = ''; });
