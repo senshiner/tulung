@@ -243,6 +243,10 @@ for (const id of ['colors', 'detail', 'threshold']) {
     $('colors-out').textContent = $('colors').value;
     $('detail-out').textContent = DETAIL[$('detail').value];
     $('threshold-out').textContent = $('threshold').value;
+    if (!downloadBtn.disabled) {
+      downloadBtn.disabled = true;
+      setStatus('Pengaturan berubah. Tekan Trace lagi.');
+    }
   });
 }
 $('compare-range').addEventListener('input', (e) => {

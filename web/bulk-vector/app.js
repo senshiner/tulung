@@ -91,7 +91,7 @@ function addFiles(files) {
   if (rejected.length) {
     setStatus(`Ditolak: ${rejected.join(', ')}. Pakai PNG atau JPG.`, true);
   } else {
-    setStatus(`${items.length} gambar siap. Tekan Trace semua.`);
+    setStatus(`${items.length} gambar siap. Tekan Trace All.`);
   }
 }
 
@@ -115,6 +115,12 @@ for (const id of ['colors', 'detail', 'threshold']) {
     $('colors-out').textContent = $('colors').value;
     $('detail-out').textContent = DETAIL[$('detail').value];
     $('threshold-out').textContent = $('threshold').value;
+    if (items.some((i) => i.svg)) {
+      items.forEach((i) => { i.svg = null; i.svgName = null; if (i.accepted) { i.state = 'Menunggu'; i.stateClass = ''; } });
+      setProgress(0, 0);
+      render();
+      setStatus('Pengaturan berubah. Tekan Trace All lagi.');
+    }
   });
 }
 

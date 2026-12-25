@@ -460,16 +460,24 @@ function guessRig(name) {
 }
 
 async function loadFiles(fileList) {
-  const files = [...fileList].filter(
+  const all = [...fileList];
+  const files = all.filter(
     (f) => f.type === 'image/png' || /\.png$/i.test(f.name),
   );
+  const rejected = all.filter((f) => !files.includes(f));
   if (!files.length) {
-    setStatus('File harus PNG.', true);
+    setStatus(`Ditolak: ${rejected.map((f) => f.name).join(', ')}. Pakai PNG.`, true);
     return;
   }
   setStatus('Memuat gambar…');
   try {
-    const bitmaps = await Promise.all(files.map(loadBitmap));
+    const settled = await Promise.allSettled(files.map(loadBitmap));
+    const bad = files.filter((f, i) => settled[i].status === 'rejected');
+    if (bad.length) {
+      setStatus(`Ditolak: ${bad.map((f) => f.name).join(', ')}. File rusak atau bukan PNG.`, true);
+      return;
+    }
+    const bitmaps = settled.map((r) => r.value);
     if (bitmaps.length === 1) {
       const bmp = bitmaps[0];
       const s = Math.min(1, MAX_SRC / Math.max(bmp.width, bmp.height));
@@ -484,7 +492,7 @@ async function loadFiles(fileList) {
         afterLoad('Gambar kosong atau transparan penuh.');
         return;
       }
-      afterLoad(`${layers.length} layer dari pisah warna. Atur pola, lalu export.`);
+      afterLoad(`${layers.length} layer dari pisah warna. Atur pola, lalu export.` + (rejected.length ? ` Ditolak: ${rejected.map((f) => f.name).join(', ')}.` : ''));
     } else {
       const rawW = Math.max(...bitmaps.map((b) => b.width));
       const rawH = Math.max(...bitmaps.map((b) => b.height));
@@ -502,7 +510,7 @@ async function loadFiles(fileList) {
         layer.rig = guessRig(name);
         return layer;
       });
-      afterLoad(`${layers.length} layer dimuat. Atur pola, lalu export.`);
+      afterLoad(`${layers.length} layer dimuat. Atur pola, lalu export.` + (rejected.length ? ` Ditolak: ${rejected.map((f) => f.name).join(', ')}.` : ''));
     }
   } catch (err) {
     setStatus('Gambar gagal dibaca. Coba PNG lain.', true);
