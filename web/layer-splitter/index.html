@@ -29,6 +29,14 @@
     background:repeating-conic-gradient(#3a3450 0% 25%,#2a2539 0% 50%) 0 0/16px 16px;
     text-align:center}
   .preview img,.preview canvas{max-width:100%;max-height:320px;display:block;margin:0 auto}
+  .preview [hidden]{display:none}
+  .edit-panel{margin-top:14px;background:#262136;border-radius:16px;padding:14px}
+  .edit-panel[hidden]{display:none}
+  .edit-title{font-weight:700;margin:0 0 4px}
+  .edit-panel .row button{padding:8px 16px;font-size:14px}
+  .edit-panel .row button.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+  .edit-panel .row button:disabled{opacity:.45;cursor:default}
+  .preview.editing canvas{touch-action:none;cursor:crosshair}
   .presets{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
   .presets button{padding:8px 16px;font-size:14px}
   .presets button.active{background:var(--purple);color:#fff;border-color:var(--purple)}
@@ -100,6 +108,21 @@
     <div class="row">
       <button class="ghost" id="pick" type="button">Pilih gambar</button>
       <button class="ghost" id="clear" type="button" hidden>Hapus</button>
+    </div>
+
+    <div class="edit-panel" id="edit-panel" hidden>
+      <p class="edit-title">Masking <span id="edit-name"></span></p>
+      <p class="hint">Usap pratinjau untuk menambah atau menghapus area layer.</p>
+      <div class="row">
+        <button class="ghost active" id="brush-add" type="button">Tambah</button>
+        <button class="ghost" id="brush-erase" type="button">Hapus area</button>
+        <button class="ghost" id="brush-undo" type="button" disabled>Undo</button>
+        <button class="ghost" id="brush-done" type="button">Selesai</button>
+      </div>
+      <div class="slider-row" style="margin-top:12px">
+        <div class="slider-head"><label for="brush-size">Brush</label><output id="brush-out">36</output></div>
+        <input type="range" id="brush-size" min="8" max="120" step="2" value="36">
+      </div>
     </div>
 
     <div class="presets" id="presets">
