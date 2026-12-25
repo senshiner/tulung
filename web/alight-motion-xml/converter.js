@@ -2,36 +2,198 @@
 (function (root) {
   'use strict';
 
+function attrsOf(tag) {
+    var out = {};
+    var re = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, m;
+    while ((m = re.exec(tag)) !== null) out[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : m[3];
+    return out;
+  }
+
+  function styleOf(attrs) {
+    var out = {};
+    String(attrs.style || '').split(';').forEach(function (part) {
+      var i = part.indexOf(':');
+      if (i > 0) out[part.slice(0, i).trim().toLowerCase()] = part.slice(i + 1).trim();
+    });
+    return out;
+  }
+
+  function numAttr(attrs, name, fallback) {
+    var v = parseFloat(attrs[name]);
+    return isFinite(v) ? v : fallback;
+  }
+
+  // Bentuk dasar SVG jadi path d, supaya rect/circle/dll ikut jadi layer.
+  function shapeToD(name, a) {
+    function n(v) { return Math.round(v * 1000) / 1000; }
+    if (name === 'rect') {
+      var x = numAttr(a, 'x', 0), y = numAttr(a, 'y', 0);
+      var w = numAttr(a, 'width', 0), h = numAttr(a, 'height', 0);
+      if (!(w > 0) || !(h > 0)) return '';
+      var rx = Math.min(numAttr(a, 'rx', numAttr(a, 'ry', 0)), w / 2);
+      var ry = Math.min(numAttr(a, 'ry', numAttr(a, 'rx', 0)), h / 2);
+      if (!(rx > 0) || !(ry > 0)) {
+        return 'M ' + n(x) + ' ' + n(y) + ' H ' + n(x + w) + ' V ' + n(y + h) +
+               ' H ' + n(x) + ' Z';
+      }
+      return 'M ' + n(x + rx) + ' ' + n(y) + ' H ' + n(x + w - rx) +
+        ' A ' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + w) + ' ' + n(y + ry) +
+        ' V ' + n(y + h - ry) +
+        ' A ' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + w - rx) + ' ' + n(y + h) +
+        ' H ' + n(x + rx) +
+        ' A ' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x) + ' ' + n(y + h - ry) +
+        ' V ' + n(y + ry) +
+        ' A ' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + rx) + ' ' + n(y) + ' Z';
+    }
+    if (name === 'circle' || name === 'ellipse') {
+      var cx = numAttr(a, 'cx', 0), cy = numAttr(a, 'cy', 0);
+      var erx = name === 'circle' ? numAttr(a, 'r', 0) : numAttr(a, 'rx', 0);
+      var ery = name === 'circle' ? numAttr(a, 'r', 0) : numAttr(a, 'ry', 0);
+      if (!(erx > 0) || !(ery > 0)) return '';
+      return 'M ' + n(cx - erx) + ' ' + n(cy) +
+        ' A ' + n(erx) + ' ' + n(ery) + ' 0 1 0 ' + n(cx + erx) + ' ' + n(cy) +
+        ' A ' + n(erx) + ' ' + n(ery) + ' 0 1 0 ' + n(cx - erx) + ' ' + n(cy) + ' Z';
+    }
+    if (name === 'line') {
+      return 'M ' + n(numAttr(a, 'x1', 0)) + ' ' + n(numAttr(a, 'y1', 0)) +
+             ' L ' + n(numAttr(a, 'x2', 0)) + ' ' + n(numAttr(a, 'y2', 0));
+    }
+    if (name === 'polyline' || name === 'polygon') {
+      var pts = String(a.points || '').trim().split(/[\s,]+/).map(Number)
+        .filter(function (v) { return isFinite(v); });
+      if (pts.length < 4) return '';
+      var d = 'M ' + n(pts[0]) + ' ' + n(pts[1]);
+      for (var i = 2; i + 1 < pts.length; i += 2) d += ' L ' + n(pts[i]) + ' ' + n(pts[i + 1]);
+      return name === 'polygon' ? d + ' Z' : d;
+    }
+    return '';
+  }
+
+  // transform SVG jadi matriks [a,b,c,d,e,f].
+  function parseTransform(text) {
+    var m = [1, 0, 0, 1, 0, 0];
+    if (!text) return m;
+    var re = /(matrix|translate|scale|rotate|skewx|skewy)\s*\(([^)]*)\)/gi, hit;
+    function mul(p, q) {
+      return [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1],
+              p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+              p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+    }
+    while ((hit = re.exec(text)) !== null) {
+      var v = hit[2].trim().split(/[\s,]+/).map(Number);
+      var t = [1, 0, 0, 1, 0, 0], kind = hit[1].toLowerCase();
+      if (kind === 'matrix' && v.length >= 6) t = v.slice(0, 6);
+      else if (kind === 'translate') t = [1, 0, 0, 1, v[0] || 0, v[1] || 0];
+      else if (kind === 'scale') t = [v[0] || 1, 0, 0, v.length > 1 ? v[1] : v[0] || 1, 0, 0];
+      else if (kind === 'rotate') {
+        var rad = (v[0] || 0) * Math.PI / 180;
+        var cos = Math.cos(rad), sin = Math.sin(rad);
+        t = [cos, sin, -sin, cos, 0, 0];
+        if (v.length >= 3) {
+          t = mul(mul([1, 0, 0, 1, v[1], v[2]], t), [1, 0, 0, 1, -v[1], -v[2]]);
+        }
+      } else if (kind === 'skewx') t = [1, 0, Math.tan((v[0] || 0) * Math.PI / 180), 1, 0, 0];
+      else if (kind === 'skewy') t = [1, Math.tan((v[0] || 0) * Math.PI / 180), 0, 1, 0, 0];
+      m = mul(m, t);
+    }
+    return m;
+  }
+
+  function applyTransform(sub, m) {
+    if (!m || (m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && !m[4] && !m[5])) return sub;
+    return sub.map(function (seg) {
+      var p = [];
+      for (var i = 0; i + 1 < seg.p.length; i += 2) {
+        p.push(m[0] * seg.p[i] + m[2] * seg.p[i + 1] + m[4]);
+        p.push(m[1] * seg.p[i] + m[3] * seg.p[i + 1] + m[5]);
+      }
+      return { t: seg.t, p: p };
+    });
+  }
+
   function parseSvg(svgText) {
     if (typeof svgText !== 'string' || !/<svg[\s>]/i.test(svgText)) {
       throw new Error('File tidak terbaca. Pakai file SVG.');
     }
     var head = svgText.match(/<svg[^>]*>/i)[0];
-    var vb = head.match(/viewBox\s*=\s*["']([^"']+)["']/i);
-    var w = head.match(/\bwidth\s*=\s*["']([\d.]+)/i);
-    var h = head.match(/\bheight\s*=\s*["']([\d.]+)/i);
-    var box = vb ? vb[1].trim().split(/[\s,]+/).map(Number) : null;
-    var width = box ? box[2] : (w ? Number(w[1]) : 0);
-    var height = box ? box[3] : (h ? Number(h[1]) : 0);
+    var headAttrs = attrsOf(head);
+    var box = headAttrs.viewbox
+      ? headAttrs.viewbox.trim().split(/[\s,]+/).map(Number) : null;
+    var width = box ? box[2] : numAttr(headAttrs, 'width', 0);
+    var height = box ? box[3] : numAttr(headAttrs, 'height', 0);
     var minX = box ? box[0] : 0;
     var minY = box ? box[1] : 0;
     if (!(width > 0) || !(height > 0)) throw new Error('Ukuran SVG tidak terbaca.');
 
-    var paths = [];
-    var re = /<path\b[^>]*>/gi;
+    var drawable = { path: 1, rect: 1, circle: 1, ellipse: 1,
+                     line: 1, polyline: 1, polygon: 1 };
+    var unsupported = { text: 1, image: 1, use: 1 };
+    var paths = [], skipped = 0, seen = 0, colorless = 0;
+    // Tumpukan grup: fill/stroke/transform diwariskan dari <g>.
+    var stack = [{ fill: undefined, stroke: undefined, strokeWidth: undefined,
+                   transform: [1, 0, 0, 1, 0, 0], hidden: false }];
+    var tagRe = /<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
     var m;
-    while ((m = re.exec(svgText)) !== null) {
-      var tag = m[0];
-      var d = tag.match(/\bd\s*=\s*["']([^"']+)["']/i);
-      if (!d) continue;
-      var fill = tag.match(/\bfill\s*=\s*["']([^"']+)["']/i);
-      var style = tag.match(/fill\s*:\s*([^;"]+)/i);
-      var color = normalizeColor(fill ? fill[1] : (style ? style[1] : '#000000'));
-      if (!color) continue; // fill none
-      paths.push({ d: d[1], fill: color });
+    function compose(p, q) {
+      return [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1],
+              p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+              p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
     }
-    if (!paths.length) throw new Error('Tidak ada path di SVG ini.');
-    return { width: width, height: height, minX: minX, minY: minY, paths: paths };
+    while ((m = tagRe.exec(svgText)) !== null) {
+      var closing = m[1] === '/', name = m[2].toLowerCase(), selfClose = m[4] === '/';
+      if (name === 'svg' && !closing) continue;
+      if (closing) {
+        if ((name === 'g' || name === 'defs' || name === 'symbol') && stack.length > 1) stack.pop();
+        continue;
+      }
+      var attrs = attrsOf(m[3] || '');
+      var style = styleOf(attrs);
+      var parent = stack[stack.length - 1];
+      var ctx = {
+        fill: style.fill !== undefined ? style.fill
+          : attrs.fill !== undefined ? attrs.fill : parent.fill,
+        stroke: style.stroke !== undefined ? style.stroke
+          : attrs.stroke !== undefined ? attrs.stroke : parent.stroke,
+        strokeWidth: style['stroke-width'] !== undefined ? style['stroke-width']
+          : attrs['stroke-width'] !== undefined ? attrs['stroke-width'] : parent.strokeWidth,
+        transform: compose(parent.transform, parseTransform(attrs.transform)),
+        hidden: parent.hidden || name === 'defs' || name === 'symbol' ||
+          style.display === 'none' || attrs.display === 'none' ||
+          style.visibility === 'hidden' || attrs.visibility === 'hidden'
+      };
+      if ((name === 'g' || name === 'defs' || name === 'symbol') && !selfClose) {
+        stack.push(ctx);
+        continue;
+      }
+      if (ctx.hidden) continue;
+      if (unsupported[name]) { skipped++; seen++; continue; }
+      if (!drawable[name]) continue;
+      seen++;
+      var d = name === 'path' ? attrs.d : shapeToD(name, attrs);
+      if (!d) { skipped++; continue; }
+      var fillOpacity = parseFloat(style['fill-opacity'] || attrs['fill-opacity']);
+      var strokeOpacity = parseFloat(style['stroke-opacity'] || attrs['stroke-opacity']);
+      var fill = fillOpacity === 0 ? ''
+        : normalizeColor(ctx.fill === undefined ? '#000000' : ctx.fill);
+      var stroke = ctx.stroke === undefined || strokeOpacity === 0
+        ? '' : normalizeColor(ctx.stroke);
+      var strokeWidth = parseFloat(ctx.strokeWidth);
+      if (!isFinite(strokeWidth) || strokeWidth <= 0) strokeWidth = 1;
+      if (!fill && !stroke) { colorless++; continue; }
+      paths.push({ d: d, fill: fill, stroke: stroke,
+                   strokeWidth: strokeWidth, transform: ctx.transform });
+    }
+    if (!paths.length) {
+      if (seen && colorless === seen) {
+        throw new Error('Semua bentuk di SVG ini tanpa warna. Beri fill atau stroke.');
+      }
+      if (seen && skipped) {
+        throw new Error('Isi SVG ini belum didukung. Pakai path atau bentuk dasar.');
+      }
+      throw new Error('Tidak ada bentuk di SVG ini.');
+    }
+    return { width: width, height: height, minX: minX, minY: minY,
+             paths: paths, skipped: skipped };
   }
 
   function normalizeColor(c) {
@@ -273,6 +435,58 @@
     return out.join(' ');
   }
 
+
+  // Garis stroke jadi poligon pita selebar stroke-width, supaya stroke
+  // tidak hilang diam-diam: layer isinya warna stroke.
+  function simplifyPts(pts, closed) {
+    var out = [];
+    pts.forEach(function (p) {
+      var last = out[out.length - 1];
+      if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.4) out.push(p);
+    });
+    if (closed && out.length > 1) {
+      var first = out[0], lastPt = out[out.length - 1];
+      if (Math.hypot(first[0] - lastPt[0], first[1] - lastPt[1]) <= 0.4) out.pop();
+    }
+    return out;
+  }
+
+  function offsetPts(pts, dist, closed) {
+    var n = pts.length, out = [];
+    for (var i = 0; i < n; i++) {
+      var prev = pts[closed ? (i + n - 1) % n : Math.max(0, i - 1)];
+      var next = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+      var dx = next[0] - prev[0], dy = next[1] - prev[1];
+      var len = Math.hypot(dx, dy) || 1;
+      out.push([pts[i][0] - dy / len * dist, pts[i][1] + dx / len * dist]);
+    }
+    return out;
+  }
+
+  function ptsToSub(pts) {
+    var sub = [{ t: 'M', p: pts[0].slice() }];
+    for (var i = 1; i < pts.length; i++) sub.push({ t: 'L', p: pts[i].slice() });
+    sub.push({ t: 'Z', p: [] });
+    return sub;
+  }
+
+  // Satu subpath -> {main, holes} pita stroke, atau null bila terlalu kecil.
+  function strokeRibbon(sub, width) {
+    var closed = sub.some(function (seg) { return seg.t === 'Z'; });
+    var pts = simplifyPts(flatten(sub), closed);
+    if (pts.length < 2) return null;
+    var half = width / 2;
+    if (closed && pts.length > 2) {
+      var sign = area(pts) >= 0 ? 1 : -1;
+      var outer = offsetPts(pts, half * sign, true);
+      var inner = offsetPts(pts, -half * sign, true);
+      return { main: ptsToSub(outer), holes: [ptsToSub(inner)] };
+    }
+    var left = offsetPts(pts, half, false);
+    var right = offsetPts(pts, -half, false).reverse();
+    return { main: ptsToSub(left.concat(right)), holes: [] };
+  }
+
   // opts: {canvas:1080, duration:3, title:'Tulung'}
   function convert(svgText, opts) {
     opts = opts || {};
@@ -286,8 +500,28 @@
 
     var layers = [], excludes = 0, colors = {}, nameCount = {};
     svg.paths.forEach(function (path, pi) {
-      colors[path.fill] = true;
-      var subs = parsePath(path.d).map(function (sub) {
+      var parsed = parsePath(path.d).map(function (sub) {
+        return applyTransform(sub, path.transform);
+      });
+      if (path.stroke) {
+        var det = path.transform
+          ? Math.sqrt(Math.abs(path.transform[0] * path.transform[3] -
+                               path.transform[1] * path.transform[2])) : 1;
+        parsed.forEach(function (sub) {
+          var ribbon = strokeRibbon(sub, path.strokeWidth * (det || 1));
+          if (!ribbon) return;
+          var bb = bbox(flatten(ribbon.main));
+          if (bb.w * bb.h < 4) return;
+          var sname = colorName(path.stroke);
+          nameCount[sname] = (nameCount[sname] || 0) + 1;
+          layers.push({ label: sname + ' ' + nameCount[sname],
+            fill: path.stroke,
+            main: { sub: ribbon.main },
+            holes: ribbon.holes.map(function (hole) { return { sub: hole }; }) });
+        });
+      }
+      if (!path.fill) return;
+      var subs = parsed.map(function (sub) {
         var pts = flatten(sub), bb = bbox(pts);
         return { sub: sub, pts: pts, area: Math.abs(area(pts)),
                  bbArea: bb.w * bb.h };
@@ -322,6 +556,7 @@
       });
     });
     if (!layers.length) throw new Error('Tidak ada layer yang bisa dibuat dari SVG ini.');
+    layers.forEach(function (layer) { colors[layer.fill] = true; });
 
     var lines = [];
     lines.push("<?xml version='1.0' encoding='UTF-8' ?>");
@@ -348,7 +583,8 @@
     });
     lines.push('</scene>');
     return { xml: lines.join('\n') + '\n', paths: svg.paths.length,
-             colors: Object.keys(colors).length, layers: layers.length, excludes: excludes };
+             colors: Object.keys(colors).length, layers: layers.length,
+             excludes: excludes, skipped: svg.skipped || 0 };
   }
 
   var api = { convert: convert, parseSvg: parseSvg, parsePath: parsePath };

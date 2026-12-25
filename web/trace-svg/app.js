@@ -4,7 +4,7 @@ const drop = $('drop-area'), input = $('file-input'), status = $('status');
 const traceBtn = $('trace-btn'), downloadBtn = $('download-btn'), clearBtn = $('clear-btn');
 const DETAIL = ['Rendah', 'Sedang', 'Tinggi'];
 let fileBytes = null, fileName = 'tulung-trace', svgText = null, toastTimer = null;
-let engine = 'smooth', sourceFile = null;
+let engine = 'smooth', sourceFile = null, gradientLike = false, colorCounts = [];
 for (const tab of document.querySelectorAll('.engine-tab')) {
   tab.addEventListener('click', () => {
     engine = tab.dataset.engine;
@@ -13,6 +13,121 @@ for (const tab of document.querySelectorAll('.engine-tab')) {
     }
     $('engine-out').textContent = tab.textContent;
     if (fileBytes) setStatus('Engine diganti. Tekan Trace lagi.');
+  });
+}
+
+
+// Gradasi terdeteksi dari banyaknya warna unik di sampel kecil.
+async function detectGradient(bmp) {
+  const scale = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(2, Math.round(bmp.width * scale));
+  canvas.height = Math.max(1, Math.round(bmp.height * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  // Gradasi halus: banyak tetangga beda warna kecil, bukan lompatan tepi.
+  let smooth = 0, pairs = 0;
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 1; x < canvas.width; x++) {
+      const i = (y * canvas.width + x) * 4, j = i - 4;
+      if (data[i + 3] < 16 || data[j + 3] < 16) continue;
+      const d = Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) +
+                Math.abs(data[i + 2] - data[j + 2]);
+      pairs++;
+      if (d > 0 && d < 36) smooth++;
+    }
+  }
+  return pairs > 0 && smooth / pairs > 0.35;
+}
+
+function normalizeFill(value) {
+  let v = value.trim().toLowerCase();
+  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (hex && hex[1].length === 3) {
+    v = '#' + hex[1].split('').map((c) => c + c).join('');
+  }
+  return v;
+}
+
+// Warna nyata di SVG hasil, dihitung dari fill tiap path.
+function countColors(svg) {
+  const counts = new Map();
+  const re = /<path\b[^>]*>/gi;
+  let m;
+  while ((m = re.exec(svg)) !== null) {
+    const fill = m[0].match(/\bfill\s*=\s*"([^"]+)"/i) ||
+                 m[0].match(/fill\s*:\s*([^;"]+)/i);
+    const color = normalizeFill(fill ? fill[1] : '#000000');
+    if (color === 'none' || color === 'transparent') continue;
+    counts.set(color, (counts.get(color) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([color, paths]) => ({ color, paths }))
+    .sort((a, b) => b.paths - a.paths);
+}
+
+function renderViews() {
+  const layersEl = $('view-layers'), colorsEl = $('view-colors'), detailEl = $('view-detail');
+  if (!svgText) {
+    layersEl.textContent = 'Belum ada hasil. Tekan Trace dulu.';
+    colorsEl.textContent = 'Belum ada hasil. Tekan Trace dulu.';
+    detailEl.textContent = 'Belum ada hasil. Tekan Trace dulu.';
+    return;
+  }
+  layersEl.textContent = '';
+  colorCounts.forEach(({ color, paths }, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 0';
+    const sw = document.createElement('span');
+    sw.style.cssText = `width:22px;height:22px;border-radius:6px;border:1.5px solid #4a4468;background:${color}`;
+    const label = document.createElement('span');
+    label.textContent = `Layer warna ${i + 1} · ${paths} path`;
+    row.append(sw, label);
+    layersEl.appendChild(row);
+  });
+  colorsEl.textContent = '';
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+  colorCounts.forEach(({ color, paths }) => {
+    const chip = document.createElement('span');
+    chip.title = `${color} · ${paths} path`;
+    chip.style.cssText = `width:34px;height:34px;border-radius:9px;border:1.5px solid #4a4468;background:${color}`;
+    grid.appendChild(chip);
+  });
+  colorsEl.appendChild(grid);
+  const note = document.createElement('p');
+  note.textContent = `${colorCounts.length} warna nyata di hasil.`;
+  colorsEl.appendChild(note);
+  detailEl.textContent = '';
+  const lines = [
+    `File: ${fileName}`,
+    `Engine: ${$('engine-out').textContent}`,
+    `Colors dipilih: ${$('colors').value}, hasil ${colorCounts.length} warna.`,
+    `Detail: ${DETAIL[$('detail').value]}, Threshold: ${$('threshold').value}.`,
+    `Ukuran SVG: ${Math.max(1, Math.round(svgText.length / 1024))} KB.`,
+  ];
+  if (gradientLike) lines.push('Gambar bergradasi: hasil jadi pita warna.');
+  lines.forEach((line) => {
+    const row = document.createElement('p');
+    row.style.margin = '4px 0';
+    row.textContent = line;
+    detailEl.appendChild(row);
+  });
+}
+
+for (const tab of document.querySelectorAll('.view-tab')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.view-tab')) {
+      t.setAttribute('aria-selected', String(t === tab));
+    }
+    const view = tab.dataset.view;
+    $('canvas').hidden = view !== 'preview';
+    $('view-panel').hidden = view === 'preview';
+    $('view-layers').hidden = view !== 'layers';
+    $('view-colors').hidden = view !== 'colors';
+    $('view-detail').hidden = view !== 'detail';
+    if (view !== 'preview') renderViews();
   });
 }
 
@@ -38,8 +153,18 @@ async function pick(file) {
     toast('File tidak terbaca. Pakai PNG atau JPG.');
     return;
   }
+  let bmp;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch (err) {
+    setStatus('File rusak atau bukan gambar. Pakai PNG atau JPG lain.', true);
+    toast('File rusak atau bukan gambar.');
+    return;
+  }
   sourceFile = file;
   fileBytes = new Uint8Array(await file.arrayBuffer());
+  gradientLike = await detectGradient(bmp);
+  bmp.close();
   fileName = file.name.replace(/\.[^.]+$/, '') || 'tulung-trace';
   svgText = null;
   $('before-img').src = URL.createObjectURL(file);
@@ -49,6 +174,8 @@ async function pick(file) {
   $('after-tag').hidden = true;
   $('compare-range').hidden = true;
   $('stats').hidden = true;
+  colorCounts = [];
+  renderViews();
   traceBtn.disabled = false;
   clearBtn.disabled = false;
   downloadBtn.disabled = true;
@@ -71,9 +198,6 @@ clearBtn.addEventListener('click', () => {
   traceBtn.disabled = true; downloadBtn.disabled = true; clearBtn.disabled = true;
   setStatus('Belum ada gambar.');
 });
-for (const tab of document.querySelectorAll('.tab[data-soon]')) {
-  tab.addEventListener('click', () => toast('Segera.'));
-}
 for (const id of ['colors', 'detail', 'threshold']) {
   $(id).addEventListener('input', () => {
     $('colors-out').textContent = $('colors').value;
@@ -121,13 +245,19 @@ traceBtn.addEventListener('click', async () => {
     $('compare-range').hidden = false;
     $('compare-range').value = 50;
     const paths = (svgText.match(/<path/g) || []).length;
-    const colors = new Set(svgText.match(/fill="[^"]+"/g) || []).size;
+    colorCounts = countColors(svgText);
+    const colors = colorCounts.length;
     $('stat-path').textContent = paths;
     $('stat-color').textContent = colors;
     $('stat-size').textContent = `${Math.max(1, Math.round(svgText.length / 1024))} KB`;
     $('stats').hidden = false;
     downloadBtn.disabled = false;
-    setStatus('SVG siap diunduh.');
+    renderViews();
+    const picked = Number($('colors').value);
+    let msg = 'SVG siap diunduh.';
+    if (colors > picked) msg += ` Hasil ${colors} warna dari Colors ${picked}.`;
+    if (gradientLike) msg += ' Gradasi jadi pita warna, naikkan Colors bila kasar.';
+    setStatus(msg);
     toast('SVG siap diunduh.');
   } catch (err) {
     setStatus(String(err && err.message ? err.message : err), true);

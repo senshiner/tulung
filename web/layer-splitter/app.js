@@ -66,25 +66,28 @@ function nextFrame() {
   });
 }
 
-var COLOR_NAMES = [
-  ['Hitam', 20, 18, 28], ['Putih', 246, 244, 238], ['Abu', 128, 128, 134],
-  ['Kulit', 255, 214, 178], ['Pink', 255, 150, 180], ['Merah', 220, 50, 60],
-  ['Cokelat', 130, 84, 50], ['Kuning', 245, 200, 60], ['Hijau', 70, 175, 90],
-  ['Biru', 60, 130, 220], ['Ungu', 110, 80, 200]
-];
-
+// Nama warna dari hue: cokelat, navy, ungu gelap tetap terbaca warnanya,
+// bukan semua Hitam hanya karena gelap.
 function colorName(r, g, b) {
-  if (Math.max(r, g, b) - Math.min(r, g, b) < 18) {
-    return Math.max(r, g, b) < 45 ? 'Hitam' : Math.min(r, g, b) > 225 ? 'Putih' : 'Abu';
-  }
-  var best = 'Warna';
-  var bestDist = Infinity;
-  for (var i = 0; i < COLOR_NAMES.length; i++) {
-    var e = COLOR_NAMES[i];
-    var d = (r - e[1]) * (r - e[1]) + (g - e[2]) * (g - e[2]) + (b - e[3]) * (b - e[3]);
-    if (d < bestDist) { bestDist = d; best = e[0]; }
-  }
-  return best;
+  var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (max < 34 && d < 26) return 'Hitam';
+  if (min > 222) return 'Putih';
+  if (d < 20) return max < 60 ? 'Hitam' : 'Abu';
+  if (r > 175 && g > 105 && r > g && g > b && r - b > 32 && r - b < 120) return 'Kulit';
+  var hue;
+  if (max === r) hue = ((g - b) / d) % 6;
+  else if (max === g) hue = (b - r) / d + 2;
+  else hue = (r - g) / d + 4;
+  hue *= 60;
+  if (hue < 0) hue += 360;
+  if (hue < 14 || hue >= 345) return max > 165 && g > 85 ? 'Pink' : 'Merah';
+  if (hue < 45) return max < 165 ? 'Cokelat' : 'Kuning';
+  if (hue < 72) return 'Kuning';
+  if (hue < 175) return 'Hijau';
+  if (hue < 200) return 'Biru';
+  if (hue < 255) return max < 120 ? 'Navy' : 'Biru';
+  if (hue < 322) return 'Ungu';
+  return 'Pink';
 }
 
 // Palet median-cut berbobot dari histogram 5 bit per kanal (32768 bin).
@@ -371,6 +374,41 @@ async function splitLayers(colorTarget, minRegion, report) {
       .sort(function (a, b) { return counts[a] - counts[b]; });
   }
 
+  // Baji latar yang terkurung karakter (sisi leher, dahi) tidak menyentuh
+  // tepi gambar, jadi tidak jadi Latar dan bocor ke layer kulit. Region
+  // kecil terkurung yang warnanya nyaris sama dengan latar digabung ke latar.
+  (function mergeEnclosedBackground() {
+    var rootStats = new Map();
+    for (var wp = 0; wp < n; wp++) {
+      if (region[wp] < 0) continue;
+      var wroot = find(region[wp]);
+      var wst = rootStats.get(wroot);
+      if (!wst) {
+        wst = { count: 0, border: 0, r: 0, g: 0, b: 0 };
+        rootStats.set(wroot, wst);
+      }
+      var wx = wp % w, wy = Math.floor(wp / w), wo = wp * 4;
+      wst.count++;
+      wst.r += data[wo]; wst.g += data[wo + 1]; wst.b += data[wo + 2];
+      if (wx === 0 || wy === 0 || wx === w - 1 || wy === h - 1) wst.border++;
+    }
+    var bgRoot = -1, bgBorder = 0;
+    rootStats.forEach(function (st, root) {
+      if (st.border > bgBorder) { bgBorder = st.border; bgRoot = root; }
+    });
+    if (bgRoot < 0 || bgBorder <= 0.3 * 2 * (w + h)) return;
+    var bg = rootStats.get(bgRoot);
+    var bgR = bg.r / bg.count, bgG = bg.g / bg.count, bgB = bg.b / bg.count;
+    rootStats.forEach(function (st, root) {
+      if (root === bgRoot || st.border > 0) return;
+      if (st.count > 0.03 * n) return;
+      var dr = st.r / st.count - bgR;
+      var dg = st.g / st.count - bgG;
+      var db = st.b / st.count - bgB;
+      if (Math.sqrt(dr * dr + dg * dg + db * db) < 16) parent[root] = bgRoot;
+    });
+  })();
+
   // Piksel tepi semi-transparan ikut wilayah tetangganya.
   var pending = edgePixels;
   for (var epPass = 0; epPass < 8 && pending.length; epPass++) {
@@ -398,11 +436,12 @@ async function splitLayers(colorTarget, minRegion, report) {
       var root = find(region[fp]);
       var fin = finals.get(root);
       if (!fin) {
-        fin = { root: root, count: 0, border: 0, r: 0, g: 0, b: 0,
+        fin = { root: root, count: 0, border: 0, r: 0, g: 0, b: 0, pal: {},
                 minX: w, minY: h, maxX: 0, maxY: 0 };
         finals.set(root, fin);
       }
       var fo = fp * 4;
+      if (assign[fp] !== 255) fin.pal[assign[fp]] = (fin.pal[assign[fp]] || 0) + 1;
       fin.count++;
       fin.r += data[fo]; fin.g += data[fo + 1]; fin.b += data[fo + 2];
       if (fx === 0 || fy === 0 || fx === w - 1 || fy === h - 1) fin.border++;
@@ -521,8 +560,13 @@ async function splitLayers(colorTarget, minRegion, report) {
     if (isBg) {
       name = 'Latar';
     } else {
-      var base = colorName(Math.round(fin2.r / fin2.count),
-        Math.round(fin2.g / fin2.count), Math.round(fin2.b / fin2.count));
+      var domIdx = -1, domCount = -1;
+      Object.keys(fin2.pal).forEach(function (idx) {
+        if (fin2.pal[idx] > domCount) { domCount = fin2.pal[idx]; domIdx = idx; }
+      });
+      var dom = domIdx >= 0 ? palette[domIdx]
+        : [fin2.r / fin2.count, fin2.g / fin2.count, fin2.b / fin2.count];
+      var base = colorName(Math.round(dom[0]), Math.round(dom[1]), Math.round(dom[2]));
       nameCounts[base] = (nameCounts[base] || 0) + 1;
       name = base + ' ' + nameCounts[base];
     }
@@ -787,7 +831,7 @@ function renderLayers() {
     var thumb = document.createElement('div');
     thumb.className = 'thumb';
     var tc = document.createElement('canvas');
-    var scale = Math.min(160 / layer.bbox[2], 84 / layer.bbox[3], 1);
+    var scale = Math.min(160 / layer.bbox[2], 110 / layer.bbox[3], 1);
     tc.width = Math.max(1, Math.round(layer.bbox[2] * scale));
     tc.height = Math.max(1, Math.round(layer.bbox[3] * scale));
     tc.getContext('2d').drawImage(layer.canvas, 0, 0, tc.width, tc.height);
@@ -812,9 +856,17 @@ function renderLayers() {
     thumb.appendChild(eye);
     var info = document.createElement('div');
     info.className = 'info';
-    var nameEl = document.createElement('div');
+    var nameEl = document.createElement('input');
     nameEl.className = 'name';
-    nameEl.textContent = layer.name;
+    nameEl.value = layer.name;
+    nameEl.setAttribute('aria-label', 'Nama layer');
+    nameEl.title = 'Ketuk untuk mengganti nama layer';
+    nameEl.addEventListener('change', function () {
+      var clean = nameEl.value.replace(/[\\/:*?"<>|]/g, '-').trim();
+      layer.name = clean || layer.name;
+      nameEl.value = layer.name;
+      say('Nama layer jadi ' + layer.name + '.');
+    });
     var meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = layer.bbox[2] + '×' + layer.bbox[3] + ' PNG';
@@ -833,7 +885,7 @@ function renderLayers() {
     btn.type = 'button';
     btn.textContent = 'Download';
     btn.addEventListener('click', function () {
-      layer.canvas.toBlob(function (blob) {
+      exportCanvas(layer).toBlob(function (blob) {
         if (blob) saveBlob(blob, layer.name.replace(/\s+/g, '-') + '.png');
       }, 'image/png');
     });
@@ -1020,6 +1072,36 @@ function zipStore(files) {
     { type: 'application/zip' });
 }
 
+
+// Kanvas export satu layer: potongan isi, atau full-canvas seukuran gambar
+// asal dengan layer di posisi aslinya bila pilihan Full canvas aktif.
+function exportCanvas(layer) {
+  var full = document.getElementById('full-canvas');
+  if (!full || !full.checked || !sourceCanvas) return layer.canvas;
+  var c = document.createElement('canvas');
+  c.width = sourceCanvas.width;
+  c.height = sourceCanvas.height;
+  c.getContext('2d').drawImage(layer.canvas, layer.bbox[0], layer.bbox[1]);
+  return c;
+}
+
+function layersJson() {
+  var full = document.getElementById('full-canvas');
+  return JSON.stringify({
+    canvas: { width: sourceCanvas.width, height: sourceCanvas.height },
+    fullCanvas: !!(full && full.checked),
+    layers: layers.map(function (layer) {
+      return {
+        name: layer.name,
+        file: layer.name.replace(/\s+/g, '-') + '.png',
+        x: layer.bbox[0], y: layer.bbox[1],
+        width: layer.bbox[2], height: layer.bbox[3],
+        visible: layer.visible, background: layer.isBackground
+      };
+    })
+  }, null, 2);
+}
+
 downloadAllBtn.addEventListener('click', function () {
   if (!layers.length) return;
   var zipName = baseName + '-layers.zip';
@@ -1029,7 +1111,7 @@ downloadAllBtn.addEventListener('click', function () {
   say('Membuat ZIP.');
   var pending = snapshot.map(function (layer) {
     return new Promise(function (resolve, reject) {
-      layer.canvas.toBlob(function (blob) {
+      exportCanvas(layer).toBlob(function (blob) {
         if (!blob) { reject(new Error('png')); return; }
         blob.arrayBuffer().then(function (buf) {
           resolve({
@@ -1041,6 +1123,8 @@ downloadAllBtn.addEventListener('click', function () {
     });
   });
   Promise.all(pending).then(function (files) {
+    files.push({ name: 'layers.json',
+      bytes: new TextEncoder().encode(layersJson()) });
     saveBlob(zipStore(files), zipName);
     if (zipToken !== loadToken) return;
     say('ZIP siap diunduh.');
