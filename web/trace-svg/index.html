@@ -40,10 +40,10 @@
       </div>
 
       <div class="tabs" role="tablist" aria-label="Preview">
-        <button class="tab" role="tab" aria-selected="true" type="button">Preview</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Layers</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Detail</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" data-soon>Colors</button>
+        <button class="tab view-tab" role="tab" aria-selected="true" type="button" data-view="preview">Preview</button>
+        <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="layers">Layers</button>
+        <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="colors">Colors</button>
+        <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="detail">Detail</button>
       </div>
 
       <div id="canvas" class="canvas">
@@ -60,10 +60,16 @@
         </div>
       </div>
 
+      <div class="panel" id="view-panel" hidden>
+        <div id="view-layers" hidden></div>
+        <div id="view-colors" hidden></div>
+        <div id="view-detail" hidden></div>
+      </div>
+
       <div class="stats" id="stats" hidden>
-        <div class="stat"><b id="stat-path">–</b><span>path</span></div>
-        <div class="stat"><b id="stat-color">–</b><span>warna</span></div>
-        <div class="stat"><b id="stat-size">–</b><span>ukuran SVG</span></div>
+        <div class="stat"><b id="stat-path">–</b><span>Path</span></div>
+        <div class="stat"><b id="stat-color">–</b><span>Colors</span></div>
+        <div class="stat"><b id="stat-size">–</b><span>Size</span></div>
       </div>
 
       <div class="panel">

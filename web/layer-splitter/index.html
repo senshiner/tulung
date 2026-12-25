@@ -46,7 +46,7 @@
   button:active{transform:scale(.97)}
   .ghost{background:#262136;color:#f4f1fa;border-color:#4a4460}
   .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000}
-  .primary:disabled{opacity:.45;box-shadow:none;cursor:default}
+  .primary:disabled{opacity:.62;box-shadow:none;cursor:default}
   .sliders{margin-top:18px}
   .slider-row{margin-bottom:14px}
   .slider-head{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
@@ -61,12 +61,13 @@
   .layers h2{font-size:16px;margin:0 0 10px}
   #layer-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .layer{background:#262136;border-radius:16px;padding:10px;min-width:0}
-  .thumb{position:relative;height:84px;border-radius:10px;overflow:hidden;margin-bottom:8px;
+  .thumb{position:relative;height:110px;border-radius:10px;overflow:hidden;margin-bottom:8px;
     background:repeating-conic-gradient(#3a3450 0% 25%,#2a2539 0% 50%) 0 0/14px 14px;
     display:flex;align-items:center;justify-content:center}
-  .thumb canvas{max-width:100%;max-height:84px;display:block}
-  .layer .name{font-weight:700;font-size:14px;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap}
+  .thumb canvas{max-width:100%;max-height:110px;width:auto;height:auto;object-fit:contain;display:block}
+  .layer .name{font:inherit;font-weight:700;font-size:14px;width:100%;
+    background:transparent;border:0;border-bottom:1px dashed #4a4460;
+    color:#f4f1fa;padding:2px 0}
   .layer .meta{color:#b9b3c9;font-size:12.5px;margin:2px 0 8px;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
   .layer details{color:#8f88a8;font-size:12.5px;margin-bottom:8px}
@@ -149,6 +150,11 @@
       <button class="primary" id="character" type="button" disabled>Karakter saja</button>
       <button class="primary" id="download-all" type="button" disabled>Download all</button>
     </div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <input type="checkbox" id="full-canvas">
+      Full canvas, PNG seukuran gambar asal
+    </label>
+    <p class="hint">ZIP berisi layers.json dengan posisi tiap layer. Nama layer bisa diganti.</p>
 
     <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
 

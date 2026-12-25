@@ -30,7 +30,7 @@
   button:active{transform:scale(.97)}
   .ghost{background:#262136;color:#f4f1fa;border-color:#4a4460}
   .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000}
-  .primary:disabled{opacity:.45;box-shadow:none;cursor:default}
+  .primary:disabled{opacity:.62;box-shadow:none;cursor:default}
   .preview{margin-top:16px;border-radius:16px;padding:14px;display:none;
     background:repeating-conic-gradient(#2a2539 0% 25%,#211d30 0% 50%) 0 0/22px 22px}
   .preview img{display:block;max-width:100%;max-height:340px;margin:0 auto}
@@ -139,7 +139,7 @@
         document.getElementById('st-color').textContent = r.colors;
         document.getElementById('st-layer').textContent = r.layers;
         btn.disabled = false; clear.hidden = false;
-        say('SVG siap diekspor.');
+        say(r.skipped ? 'SVG siap diekspor. ' + r.skipped + ' elemen dilewati.' : 'SVG siap diekspor.');
       } catch (e) {
         svgText = null; btn.disabled = true;
         say(e.message, true);
