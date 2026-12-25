@@ -32,12 +32,8 @@ let pdfUrl = null;
 const options = { orientation: 'portrait', pageSize: 'a4', margin: 'none' };
 
 document.querySelectorAll('.option-buttons').forEach((group) => {
-  group.addEventListener('click', (event) => {
-    const button = event.target.closest('.option-btn');
-    if (!button) return;
-    group.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('selected'));
-    button.classList.add('selected');
-    options[group.dataset.option] = button.dataset.value;
+  group.addEventListener('change', (event) => {
+    options[group.dataset.option] = event.target.value;
   });
 });
 

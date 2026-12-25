@@ -26,17 +26,17 @@
   function duration() { return Number($('duration').value); }
 
   TulungPreset.PRESETS.forEach(function (preset) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
+    var btn = document.createElement('label');
     btn.className = 'preset-btn';
-    btn.textContent = preset.name;
-    btn.dataset.preset = preset.id;
-    btn.setAttribute('aria-pressed', preset.id === current ? 'true' : 'false');
-    btn.addEventListener('click', function () {
+    var radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'preset';
+    radio.value = preset.id;
+    radio.checked = preset.id === current;
+    btn.appendChild(radio);
+    btn.appendChild(document.createTextNode(preset.name));
+    radio.addEventListener('change', function () {
       current = preset.id;
-      list.querySelectorAll('.preset-btn').forEach(function (b) {
-        b.setAttribute('aria-pressed', b.dataset.preset === current ? 'true' : 'false');
-      });
       startAt = performance.now();
       say(preset.desc);
     });

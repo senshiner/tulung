@@ -27,7 +27,11 @@
     .layer-ctl select{font:inherit;font-size:14px;font-weight:600;color:#f2eefc;
       background:#17151F;border:1.5px solid #3a3550;border-radius:10px;padding:8px 10px;width:100%}
     .seg{display:flex;gap:8px;flex-wrap:wrap}
-    .seg .tool-btn[aria-pressed="true"]{border-color:var(--accent);color:#c9bfff;background:#2a2444}
+    .seg label{display:inline-flex;align-items:center;gap:7px;border:1.5px solid #3a3550;background:#221e31;color:#f2eefc;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer}
+    .seg label:has(input:checked){border-color:var(--accent);color:#c9bfff;background:#2a2444}
+    .seg input[type="radio"]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+    .show-toggle{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer}
+    .show-toggle input{accent-color:var(--accent);width:18px;height:18px;margin:0}
     .ctl-grid{display:grid;gap:14px}
     .ctl-label{font-weight:600;margin:0 0 6px}
     .hint{color:#8f88a8;font-size:13px;margin:8px 0 0}
@@ -87,18 +91,18 @@
             <input type="range" id="amp" min="0" max="200" step="5" value="100">
           </div>
           <div>
-            <p class="ctl-label">Durasi</p>
+            <p class="ctl-label">Duration</p>
             <div class="seg" id="dur-seg">
-              <button class="tool-btn" type="button" data-dur="3" aria-pressed="true">3 sec</button>
-              <button class="tool-btn" type="button" data-dur="5" aria-pressed="false">5 sec</button>
+              <label><input type="radio" name="dur" value="3" checked> 3 sec</label>
+              <label><input type="radio" name="dur" value="5"> 5 sec</label>
             </div>
           </div>
           <div>
-            <p class="ctl-label">Latar</p>
+            <p class="ctl-label">Background</p>
             <div class="seg" id="bg-seg">
-              <button class="tool-btn" type="button" data-bg="#17151F" aria-pressed="true">Dark</button>
-              <button class="tool-btn" type="button" data-bg="#F4EFE5" aria-pressed="false">Cream</button>
-              <button class="tool-btn" type="button" data-bg="#FFFFFF" aria-pressed="false">White</button>
+              <label><input type="radio" name="bg" value="#17151F" checked> Dark</label>
+              <label><input type="radio" name="bg" value="#F4EFE5"> Cream</label>
+              <label><input type="radio" name="bg" value="#FFFFFF"> White</label>
             </div>
           </div>
         </div>

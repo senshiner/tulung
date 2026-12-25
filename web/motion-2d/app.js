@@ -357,13 +357,15 @@ function buildLayerRows() {
     const name = document.createElement('span');
     name.className = 'layer-name';
     name.textContent = layer.name;
-    const eye = document.createElement('button');
-    eye.type = 'button';
-    eye.className = 'tool-btn eye';
-    eye.textContent = layer.on ? 'Aktif' : 'Mati';
-    eye.setAttribute('aria-pressed', String(layer.on));
-    eye.addEventListener('click', () => {
-      layer.on = !layer.on;
+    const eye = document.createElement('label');
+    eye.className = 'eye show-toggle';
+    const eyeBox = document.createElement('input');
+    eyeBox.type = 'checkbox';
+    eyeBox.checked = layer.on;
+    eyeBox.setAttribute('aria-label', 'Show layer');
+    eye.append(eyeBox, document.createTextNode('Show'));
+    eyeBox.addEventListener('change', () => {
+      layer.on = eyeBox.checked;
       computeLayout();
       buildLayerRows();
     });
@@ -387,7 +389,7 @@ function buildLayerRows() {
       return label;
     };
     ctl.append(
-      mkSelect('Pola', PATTERNS, layer.pattern, (v) => { layer.pattern = v; }),
+      mkSelect('Pattern', PATTERNS, layer.pattern, (v) => { layer.pattern = v; }),
       mkSelect('Rig', RIGS, layer.rig, (v) => { layer.rig = v; }),
     );
     row.append(head, ctl);
@@ -597,19 +599,11 @@ $('amp').addEventListener('input', (e) => {
   $('amp-out').textContent = `${e.target.value}%`;
 });
 
-function segWire(id, attr, apply) {
-  const seg = $(id);
-  seg.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    for (const b of seg.querySelectorAll('button')) {
-      b.setAttribute('aria-pressed', String(b === btn));
-    }
-    apply(btn.dataset[attr]);
-  });
+function segWire(id, apply) {
+  $(id).addEventListener('change', (e) => apply(e.target.value));
 }
-segWire('dur-seg', 'dur', (v) => { duration = Number(v); });
-segWire('bg-seg', 'bg', (v) => { bg = v; });
+segWire('dur-seg', (v) => { duration = Number(v); });
+segWire('bg-seg', (v) => { bg = v; });
 
 $('export-btn').textContent = exportLabel();
 $('export-btn').addEventListener('click', exportVideo);
