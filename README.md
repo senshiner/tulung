@@ -1,7 +1,7 @@
 <h1 align="center">Tulung</h1>
 
 <p align="center"><strong>Alat pembantu open source.</strong></p>
-<p align="center">PDF, Doc Format, Trace SVG, Alight Motion XML, Ekstrak PSD.<br>Tanpa daftar, tanpa install. Semua proses jalan di browser.</p>
+<p align="center">PDF, Doc Format, Trace SVG, Alight Motion XML, Ekstrak PSD, Layer Splitter, Web to ZIP.<br>Tanpa daftar, tanpa install. Proses jalan di browser, kecuali Web to ZIP.</p>
 
 <p align="center">
   <a href="https://github.com/senshiner/tulung/actions/workflows/ci.yml"><img src="https://github.com/senshiner/tulung/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -22,7 +22,7 @@
 
 Tulung (bahasa Jawa: tolong, bantu) adalah alat pembantu open source: satu aplikasi web berisi tools kecil yang langsung pakai.
 
-Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembly. Dokumen kamu tidak diunggah ke server mana pun.
+Bedanya dengan tools sejenis: pemrosesan jalan di browser lewat WebAssembly, dokumen kamu tidak diunggah ke server mana pun. Satu pengecualian: Web to ZIP memakai endpoint server kecil (`server/web-zip/`) karena browser tidak bisa mengambil website lain; URL tidak disimpan.
 
 | Tool | Status | Keterangan |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ Bedanya dengan tools sejenis: semua pemrosesan jalan di browser lewat WebAssembl
 | Trace SVG | Siap dipakai | Ubah gambar jadi vector |
 | Alight Motion XML | Siap dipakai | SVG jadi layer siap edit |
 | Ekstrak PSD | Siap dipakai | Tiap layer PSD jadi PNG transparan |
+| Layer Splitter | Siap dipakai | Pecah gambar jadi layer PNG |
+| Web to ZIP | Siap dipakai | Halaman website jadi arsip ZIP |
 
 ## Mulai Cepat
 
