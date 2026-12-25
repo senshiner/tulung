@@ -61,13 +61,13 @@ function renderList() {
   files.forEach((file, index) => {
     const row = document.createElement('div');
     row.className = 'brutal-border';
-    row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:10px 12px; margin-top:10px; background:#fff;';
+    row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:10px 12px; margin-top:10px; background:#F7F3EC;';
     row.innerHTML = `
       <span style="flex:1; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${index + 1}. ${file.name}</span>
       <span>${formatSize(file.data.length)}</span>
       <button class="move-up brutal-border brutal-btn" title="Geser ke atas" style="padding:2px 8px; font-weight:700;" ${index === 0 ? 'disabled' : ''}>&uarr;</button>
       <button class="move-down brutal-border brutal-btn" title="Geser ke bawah" style="padding:2px 8px; font-weight:700;" ${index === files.length - 1 ? 'disabled' : ''}>&darr;</button>
-      <button class="remove brutal-border brutal-btn" title="Hapus" style="padding:2px 8px; font-weight:700; background:#ffcccc;">x</button>
+      <button class="remove brutal-border brutal-btn" title="Hapus" style="padding:2px 8px; font-weight:700; background:#EFD9D4;">x</button>
     `;
     row.querySelector('.remove').addEventListener('click', () => {
       hideError();

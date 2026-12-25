@@ -8,27 +8,27 @@
   <style>
     .canvas svg{width:100%;max-height:420px}
     .canvas path{cursor:pointer;pointer-events:all}
-    .canvas path[data-selected="true"]{outline:2px solid #6C4CF1;outline-offset:1px;
-      filter:drop-shadow(0 0 3px #6C4CF1)}
-    .panel h2{font-size:16px;margin:0 0 10px;color:#fff}
+    .canvas path[data-selected="true"]{outline:2px solid #3B3355;outline-offset:1px;
+      filter:drop-shadow(0 0 3px #3B3355)}
+    .panel h2{font-size:16px;margin:0 0 10px;color:var(--ink)}
     .path-list{list-style:none;margin:0;padding:0;max-height:264px;overflow:auto;
       display:grid;gap:6px}
     .path-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-      border:1.5px solid #3a3550;background:#17151F;color:#f2eefc;border-radius:12px;
+      border:1.5px solid #C4BCCB;background:#F7F3EC;color:#26222E;border-radius:12px;
       padding:8px 12px;font-weight:600;font-size:14px;min-width:0}
-    .path-item[aria-pressed="true"]{border-color:#6C4CF1;background:#2a2444}
+    .path-item[aria-pressed="true"]{border-color:#3B3355;background:#E3DEE8}
     .swatch{flex:0 0 22px;width:22px;height:22px;border-radius:7px;
-      border:1.5px solid #4a4468}
+      border:1.5px solid #C4BCCB}
     .path-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .path-hex{margin-left:auto;font-family:ui-monospace,Menlo,monospace;
-      font-size:12px;color:#b7b0cc;flex:0 0 auto}
+    .path-hex{margin-left:auto;font-family:var(--font-mono);
+      font-size:12px;color:#655E70;flex:0 0 auto}
     .edit-row{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
-    .edit-row label{font-weight:600;font-size:14px;color:#f2eefc}
+    .edit-row label{font-weight:600;font-size:14px;color:#26222E}
     .edit-row input[type="color"]{width:52px;height:40px;padding:2px;cursor:pointer;
-      border:1.5px solid #3a3550;border-radius:12px;background:#17151F}
-    .edit-row input[type="color"]:disabled{opacity:.45;cursor:not-allowed}
-    .selected-name{color:#b7b0cc;font-size:14px;margin:12px 0 0;min-height:20px}
-    .tool-btn.danger{color:#ff9d94}
+      border:1.5px solid #C4BCCB;border-radius:12px;background:#F7F3EC}
+    .edit-row input[type="color"]:disabled{opacity:.72;cursor:not-allowed}
+    .selected-name{color:#655E70;font-size:14px;margin:12px 0 0;min-height:20px}
+    .tool-btn.danger{color:#A33B32}
   </style>
 </head>
 <body>
@@ -36,12 +36,12 @@
     <header class="topbar">
       <a class="logo" href="../" aria-label="Tulung">
         <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-          <path d="M6 14 Q24 6 42 14" stroke="#17151F" stroke-width="5" stroke-linecap="round"/>
-          <path d="M24 13 V38" stroke="#17151F" stroke-width="6" stroke-linecap="round"/>
-          <circle cx="6" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <circle cx="42" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <circle cx="24" cy="40" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#6C4CF1"/>
+          <path d="M6 14 Q24 6 42 14" stroke="#26222E" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 13 V38" stroke="#26222E" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="6" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="42" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="24" cy="40" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#D9C58A"/>
         </svg>
         TULUNG
       </a>

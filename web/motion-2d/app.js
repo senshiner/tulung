@@ -32,7 +32,7 @@ let startAt = performance.now();
 let pausedT = 0;
 let amp = 1;
 let duration = 3;
-let bg = '#17151F';
+let bg = '#2A2438';
 
 function setStatus(text, isError) {
   const el = $('status');

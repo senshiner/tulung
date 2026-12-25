@@ -11,12 +11,12 @@
     <header class="topbar">
       <a class="logo" href="../" aria-label="Tulung">
         <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-          <path d="M6 14 Q24 6 42 14" stroke="#17151F" stroke-width="5" stroke-linecap="round"/>
-          <path d="M24 13 V38" stroke="#17151F" stroke-width="6" stroke-linecap="round"/>
-          <circle cx="6" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <circle cx="42" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <circle cx="24" cy="40" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
-          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#6C4CF1"/>
+          <path d="M6 14 Q24 6 42 14" stroke="#26222E" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 13 V38" stroke="#26222E" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="6" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="42" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="24" cy="40" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#D9C58A"/>
         </svg>
         TULUNG
       </a>
@@ -37,12 +37,12 @@
         <input id="file-input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </label>
 
-      <div id="error" class="brutal-border" style="display:none; background:#fdecea; padding:12px; margin-top:16px; font-weight:700;"></div>
+      <div id="error" class="brutal-border" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
 
       <div id="file-section" style="display:none; margin-top:24px;">
         <h2>Document</h2>
         <p><strong id="file-name"></strong> <span id="file-size"></span></p>
-        <p><button id="remove-file" class="brutal-border brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff;">Remove Document</button></p>
+        <p><button id="remove-file" class="brutal-border brutal-btn" style="padding:8px 14px; font-weight:700; background:#F7F3EC;">Remove Document</button></p>
       </div>
 
       <div id="profile-section" style="display:none; margin-top:24px;">
@@ -50,7 +50,7 @@
         <p>Preset mengisi kolom standar. Kosongkan kolom yang tidak diubah.</p>
         <p>
           <label style="font-weight:700;">Preset:</label><br>
-          <select id="preset-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
+          <select id="preset-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;">
             <option value="umum">General</option>
             <option value="makalah">Paper</option>
             <option value="kustom">Custom</option>
@@ -58,11 +58,11 @@
         </p>
         <p>
           <label style="font-weight:700;">Profile Name:</label><br>
-          <input id="profile-name" type="text" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
+          <input id="profile-name" type="text" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;">
         </p>
         <p>
           <label style="font-weight:700;">Body Font:</label><br>
-          <select id="profile-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
+          <select id="profile-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;">
             <option value="">— No change —</option>
             <option>Times New Roman</option>
             <option>Arial</option>
@@ -92,7 +92,7 @@
         </div>
         <p>
           <label style="font-weight:700;">Heading Font:</label><br>
-          <select id="profile-heading-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;">
+          <select id="profile-heading-font" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;">
             <option value="">— No change —</option>
             <option>Times New Roman</option>
             <option>Arial</option>
@@ -108,7 +108,7 @@
           </select>
         </p>
         <p>
-          <button id="share-profile-btn" class="brutal-btn" style="padding:8px 14px; font-weight:700; background:#fff; border:1.5px solid #ddd3c2; cursor:pointer;">Copy Profile Link</button>
+          <button id="share-profile-btn" class="brutal-btn" style="padding:8px 14px; font-weight:700; background:#F7F3EC; border:1.5px solid #C4BCCB; cursor:pointer;">Copy Profile Link</button>
         </p>
         <p id="profile-status" style="font-weight:700;"></p>
       </div>
@@ -135,12 +135,12 @@
           <p>Nomor halaman dibagi 3 bagian: sampul tanpa nomor, bagian awal (kata pengantar, daftar isi) memakai romawi kecil i, ii, iii, dan isi memakai angka arab mulai lagi dari 1. Agar tool tahu batas tiap bagian, pilih dua paragraf di bawah ini.</p>
           <p>
             <label style="font-weight:700;">Last Cover Paragraph:</label><br>
-            <select id="cover-end-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;"></select><br>
+            <select id="cover-end-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;"></select><br>
             <span>Paragraf paling akhir di halaman sampul, biasanya nama penulis atau nama kampus.</span>
           </p>
           <p>
             <label style="font-weight:700;">First Body Paragraph:</label><br>
-            <select id="content-start-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #ddd3c2;"></select><br>
+            <select id="content-start-select" style="width:100%; max-width:320px; padding:6px; border:1.5px solid #C4BCCB;"></select><br>
             <span>Paragraf pertama BAB I. Semua paragraf di antara sampul dan paragraf ini dihitung sebagai bagian awal.</span>
           </p>
         </div>
@@ -159,10 +159,10 @@
         <input id="filename" type="text" value="dokumen-rapi"> <strong>.docx</strong>
       </p>
       <p>
-        <a id="download-link" class="brutal-border brutal-btn" style="display:inline-block; padding:10px 18px; background:#6C4CF1; color:#fff; font-weight:700; text-decoration:none;">Download .docx</a>
+        <a id="download-link" class="brutal-border brutal-btn" style="display:inline-block; padding:10px 18px; background:#3B3355; color:#F7F3EC; font-weight:700; text-decoration:none;">Download .docx</a>
       </p>
       <p id="rescan-result" style="font-weight:700;"></p>
-      <p id="page-number-warning" class="brutal-border" style="display:none; background:#fff3b0; padding:12px; margin-top:12px; font-weight:700;">Nomor halaman di daftar isi adalah perkiraan. Perbarui field di Word atau LibreOffice untuk angka yang tepat.</p>
+      <p id="page-number-warning" class="brutal-border" style="display:none; background:#F1E8CF; padding:12px; margin-top:12px; font-weight:700;">Nomor halaman di daftar isi adalah perkiraan. Perbarui field di Word atau LibreOffice untuk angka yang tepat.</p>
       <details id="remaining-detail" class="scan-detail" style="display:none;">
           <summary>Remaining Problems</summary>
           <ul id="remaining-list" class="issue-list"></ul>

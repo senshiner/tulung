@@ -66,7 +66,7 @@
     var w = canvas.width, h = canvas.height, unit = Math.min(w, h);
     var frame = TulungPreset.sample(current, t);
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#221e31';
+    ctx.fillStyle = '#2A2438';
     ctx.fillRect(0, 0, w, h);
 
     var a = frame.accent;
@@ -74,7 +74,7 @@
     ctx.globalAlpha = Math.min(1, Math.max(0, a.opacity));
     ctx.translate(w / 2 + a.dx * w, h / 2 + a.dy * h);
     ctx.scale(a.scale, a.scale);
-    ctx.fillStyle = '#6C4CF1';
+    ctx.fillStyle = '#3B3355';
     ctx.beginPath();
     ctx.arc(0, 0, unit * 0.17, 0, Math.PI * 2);
     ctx.fill();
@@ -87,12 +87,12 @@
     ctx.translate(w / 2 + m.dx * w, h / 2 + m.dy * h);
     ctx.rotate(m.rotation * Math.PI / 180);
     ctx.scale(m.scale, m.scale);
-    ctx.fillStyle = '#F4EFE5';
+    ctx.fillStyle = '#EDE6DA';
     roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.16);
     ctx.fill();
     var text = $('text').value.trim() || 'Teks kamu';
     var fontSize = cardH * 0.34;
-    ctx.fillStyle = '#17151F';
+    ctx.fillStyle = '#26222E';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     do {
