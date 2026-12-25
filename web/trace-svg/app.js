@@ -4,6 +4,17 @@ const drop = $('drop-area'), input = $('file-input'), status = $('status');
 const traceBtn = $('trace-btn'), downloadBtn = $('download-btn'), clearBtn = $('clear-btn');
 const DETAIL = ['Rendah', 'Sedang', 'Tinggi'];
 let fileBytes = null, fileName = 'tulung-trace', svgText = null, toastTimer = null;
+let engine = 'smooth', sourceFile = null;
+for (const tab of document.querySelectorAll('.engine-tab')) {
+  tab.addEventListener('click', () => {
+    engine = tab.dataset.engine;
+    for (const t of document.querySelectorAll('.engine-tab')) {
+      t.setAttribute('aria-selected', String(t === tab));
+    }
+    $('engine-out').textContent = tab.textContent;
+    if (fileBytes) setStatus('Engine diganti. Tekan Trace lagi.');
+  });
+}
 
 function toast(msg) {
   const t = $('toast');
@@ -27,6 +38,7 @@ async function pick(file) {
     toast('File tidak terbaca. Pakai PNG atau JPG.');
     return;
   }
+  sourceFile = file;
   fileBytes = new Uint8Array(await file.arrayBuffer());
   fileName = file.name.replace(/\.[^.]+$/, '') || 'tulung-trace';
   svgText = null;
@@ -77,14 +89,30 @@ traceBtn.addEventListener('click', async () => {
   traceBtn.disabled = true;
   setStatus('Membuat vector.');
   try {
-    const wasm = await import('../pkg-trace/tulung_trace.js');
-    await wasm.default();
-    svgText = wasm.trace_image(
-      fileBytes,
-      Number($('colors').value),
-      Number($('detail').value),
-      Number($('threshold').value),
-    );
+    if (engine === 'smooth') {
+      const wasm = await import('../pkg-trace/tulung_trace.js');
+      await wasm.default();
+      svgText = wasm.trace_image(
+        fileBytes,
+        Number($('colors').value),
+        Number($('detail').value),
+        Number($('threshold').value),
+      );
+    } else {
+      const bmp = await createImageBitmap(sourceFile);
+      const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      svgText = window.TulungEngines.trace(
+        ctx.getImageData(0, 0, canvas.width, canvas.height),
+        { engine, colors: Number($('colors').value),
+          detail: Number($('detail').value),
+          threshold: Number($('threshold').value) },
+      );
+    }
     const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
     $('after-img').src = url;
     $('after-wrap').hidden = false;
