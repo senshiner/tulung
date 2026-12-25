@@ -16,8 +16,8 @@
     .preset-btn:has(input:checked) input[type="radio"]{accent-color:#F7F3EC}
     .preview-box{border-radius:var(--radius);overflow:hidden;background:#E3DEE8;
       display:grid;place-items:center;padding:10px;min-height:0}
-    .preview-box canvas{display:block;max-width:100%;border-radius:10px}
-    .preview-box:not(.zoomed) canvas{width:min(100%,380px)!important;height:auto!important}
+    .preview-box canvas{display:block;border-radius:10px}
+    .preview-box:not(.zoomed) canvas{width:auto!important;height:auto!important;max-width:100%;max-height:min(640px,72vh)}
     .content-list{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
     .image-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
     .image-name{color:#655E70;font-size:13px;overflow-wrap:anywhere}
@@ -57,7 +57,7 @@
       <div class="preset-list" id="preset-list" role="group" aria-label="Preset"></div>
 
       <div class="preview-box">
-        <canvas id="preview" width="540" height="540" aria-label="Pratinjau animasi preset"></canvas>
+        <canvas id="preview" width="304" height="540" aria-label="Pratinjau animasi preset"></canvas>
       </div>
       <div class="timeline">
         <span class="tl-label">Timeline</span>
@@ -82,7 +82,11 @@
             <button id="remove-image" class="btn btn-ghost" type="button" disabled>Remove</button>
             <span id="image-name" class="image-name">Belum ada gambar.</span>
           </div>
-          <p class="note">Gambar tampil di pratinjau. XML membawa layer Image, gambar diganti di Color &amp; Fill sesudah impor.</p>
+          <div class="content-list" role="group" aria-label="Fit" style="margin-top:10px">
+            <label class="preset-btn"><input type="radio" name="fit" value="contain" checked>Contain</label>
+            <label class="preset-btn"><input type="radio" name="fit" value="cover">Cover</label>
+          </div>
+          <p class="note">Contain menampilkan gambar utuh, cocok untuk hasil hapus background. Cover memenuhi kartu dan bisa memotong tepi. Gambar tampil di pratinjau. XML membawa layer Image, gambar diganti di Color &amp; Fill sesudah impor.</p>
         </div>
         <div class="field" id="text-field">
           <label for="text">Text</label>
@@ -92,9 +96,13 @@
           <div class="field">
             <label for="canvas-size">Canvas</label>
             <select id="canvas-size">
-              <option value="1080x1080" selected>1080 × 1080</option>
-              <option value="1080x1920">1080 × 1920</option>
-              <option value="1920x1080">1920 × 1080</option>
+              <option value="1080x1920" selected>9:16 · 1080 × 1920</option>
+              <option value="1920x1080">16:9 · 1920 × 1080</option>
+              <option value="1080x1080">1:1 · 1080 × 1080</option>
+              <option value="1080x1350">4:5 · 1080 × 1350</option>
+              <option value="1080x1440">3:4 · 1080 × 1440</option>
+              <option value="1440x1080">4:3 · 1440 × 1080</option>
+              <option value="2520x1080">21:9 · 2520 × 1080</option>
             </select>
           </div>
           <div class="field">

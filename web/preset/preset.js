@@ -210,7 +210,7 @@
     var content = ['image', 'text', 'both'].indexOf(opts.content) >= 0
       ? opts.content : 'both';
     var width = Math.round(opts.width || 1080);
-    var height = Math.round(opts.height || 1080);
+    var height = Math.round(opts.height || 1920);
     if (!(width > 0) || !(height > 0)) throw new Error('Ukuran canvas tidak valid.');
     var durationMs = Math.round((opts.duration || 3) * 1000);
     if (!(durationMs > 0)) throw new Error('Durasi tidak valid.');
@@ -219,6 +219,14 @@
     var unit = Math.min(width, height);
     var cardW = Math.min(width * 0.78, height * 0.95);
     var cardH = cardW * (content === 'text' ? 0.42 : content === 'image' ? 0.78 : 0.92);
+    var imgW = cardW, imgH = cardH;
+    if (content !== 'text' && opts.imageWidth > 0 && opts.imageHeight > 0) {
+      var fitScale = opts.fit === 'cover'
+        ? Math.max(cardW / opts.imageWidth, cardH / opts.imageHeight)
+        : Math.min(cardW / opts.imageWidth, cardH / opts.imageHeight);
+      imgW = opts.imageWidth * fitScale;
+      imgH = opts.imageHeight * fitScale;
+    }
     var circleD = unit * 0.34;
     var title = 'Preset ' + preset.name;
 
@@ -256,7 +264,7 @@
     lines = lines.concat(kfLines(preset.main, cx, cy, width, height, '    '));
     lines.push('    <fillColor value="' + (isImage ? '#ffE3DEE8' : '#fff4efe5') + '" />');
     lines.push('    <property name="size" type="vec2" value="' +
-      f6(cardW) + ',' + f6(cardH) + '" />');
+      f6(isImage ? imgW : cardW) + ',' + f6(isImage ? imgH : cardH) + '" />');
     lines.push('    <property name="cornerRadius" type="float" value="' +
       f6(cardH * 0.08) + '" />');
     lines.push('  </shape>');
