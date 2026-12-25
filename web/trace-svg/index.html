@@ -68,6 +68,14 @@
 
       <div class="panel">
         <div class="slider-row">
+          <div class="slider-head"><label>Engine</label><output id="engine-out">Smooth</output></div>
+          <div class="tabs" role="tablist" aria-label="Engine" style="margin:0">
+            <button class="tab engine-tab" role="tab" aria-selected="true" type="button" data-engine="smooth">Smooth</button>
+            <button class="tab engine-tab" role="tab" aria-selected="false" type="button" data-engine="polygon">Polygon</button>
+            <button class="tab engine-tab" role="tab" aria-selected="false" type="button" data-engine="mono">Mono</button>
+          </div>
+        </div>
+        <div class="slider-row">
           <div class="slider-head"><label for="colors">Colors</label><output id="colors-out">16</output></div>
           <input id="colors" type="range" min="2" max="64" step="1" value="16">
         </div>
@@ -94,6 +102,7 @@
     </footer>
   </main>
   <div id="toast" class="toast" role="status"></div>
+  <script src="engines.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

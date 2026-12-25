@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vector Editor — Tulung</title>
+  <link rel="stylesheet" href="../tulung.css">
+  <style>
+    .canvas svg{width:100%;max-height:420px}
+    .canvas path{cursor:pointer;pointer-events:all}
+    .canvas path[data-selected="true"]{outline:2px solid #6C4CF1;outline-offset:1px;
+      filter:drop-shadow(0 0 3px #6C4CF1)}
+    .panel h2{font-size:16px;margin:0 0 10px;color:#fff}
+    .path-list{list-style:none;margin:0;padding:0;max-height:264px;overflow:auto;
+      display:grid;gap:6px}
+    .path-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+      border:1.5px solid #3a3550;background:#17151F;color:#f2eefc;border-radius:12px;
+      padding:8px 12px;font-weight:600;font-size:14px;min-width:0}
+    .path-item[aria-pressed="true"]{border-color:#6C4CF1;background:#2a2444}
+    .swatch{flex:0 0 22px;width:22px;height:22px;border-radius:7px;
+      border:1.5px solid #4a4468}
+    .path-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .path-hex{margin-left:auto;font-family:ui-monospace,Menlo,monospace;
+      font-size:12px;color:#b7b0cc;flex:0 0 auto}
+    .edit-row{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+    .edit-row label{font-weight:600;font-size:14px;color:#f2eefc}
+    .edit-row input[type="color"]{width:52px;height:40px;padding:2px;cursor:pointer;
+      border:1.5px solid #3a3550;border-radius:12px;background:#17151F}
+    .edit-row input[type="color"]:disabled{opacity:.45;cursor:not-allowed}
+    .selected-name{color:#b7b0cc;font-size:14px;margin:12px 0 0;min-height:20px}
+    .tool-btn.danger{color:#ff9d94}
+  </style>
+</head>
+<body>
+  <main class="wrap fade-in">
+    <header class="topbar">
+      <a class="logo" href="../" aria-label="Tulung">
+        <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M6 14 Q24 6 42 14" stroke="#17151F" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 13 V38" stroke="#17151F" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="6" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <circle cx="42" cy="14" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <circle cx="24" cy="40" r="4" fill="#F4EFE5" stroke="#17151F" stroke-width="3"/>
+          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#6C4CF1"/>
+        </svg>
+        TULUNG
+      </a>
+    </header>
+
+    <section class="workspace">
+      <a class="back" href="../">&lsaquo; Tools</a>
+      <p class="eyebrow" style="margin:16px 0 0">Area kerja · Editing</p>
+      <h1>Vector Editor</h1>
+      <p class="lead">Pilih path, ubah warna, ekspor.</p>
+
+      <label id="drop" class="drop" for="file-input">
+        <strong>Taruh SVG di sini</strong>
+        <span>Hasil trace. Diproses di browser.</span>
+        <input id="file-input" class="visually-hidden" type="file" accept=".svg,image/svg+xml">
+      </label>
+
+      <div class="toolbar">
+        <button id="pick-btn" class="tool-btn" type="button">Pilih SVG</button>
+        <button id="clear-btn" class="tool-btn" type="button" disabled>Hapus</button>
+      </div>
+
+      <div id="canvas" class="canvas">
+        <p class="empty" id="canvas-empty">Belum ada SVG.</p>
+      </div>
+
+      <div class="stats" id="stats" hidden>
+        <div class="stat"><b id="stat-path">0</b><span>path</span></div>
+        <div class="stat"><b id="stat-color">0</b><span>warna</span></div>
+      </div>
+
+      <div class="panel" id="panel" hidden>
+        <h2>Paths</h2>
+        <ul class="path-list" id="path-list"></ul>
+        <p class="selected-name" id="selected-name">Pilih path dulu.</p>
+        <div class="edit-row">
+          <label for="color-input">Color</label>
+          <input id="color-input" type="color" value="#000000" disabled>
+          <button id="delete-btn" class="tool-btn danger" type="button" disabled>Hapus path</button>
+          <button id="undo-btn" class="tool-btn" type="button" disabled>Undo</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="export-svg-btn" class="btn btn-primary" type="button" disabled>Export SVG</button>
+        <button id="export-xml-btn" class="btn" type="button" disabled>Export XML</button>
+      </div>
+
+      <p id="status" class="status-line" role="status">Belum ada SVG.</p>
+    </section>
+
+    <footer>
+      <p>&copy; 2026 Tulung &middot; Lisensi MIT</p>
+    </footer>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="../alight-motion-xml/converter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
