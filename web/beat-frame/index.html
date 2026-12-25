@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beat Frame — Tulung</title>
+  <link rel="stylesheet" href="../tulung.css">
+  <link rel="stylesheet" href="../editor.css">
+  <style>
+    .preset-list{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+    .preset-btn{border:1.5px solid #C4BCCB;background:#E3DEE8;color:#26222E;
+      border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;
+      display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+    .preset-btn:has(input:checked){background:var(--accent);border-color:var(--accent);color:#F7F3EC}
+    .preset-btn input[type="radio"]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+    .preset-btn:has(input:checked) input[type="radio"]{accent-color:#F7F3EC}
+    .preview-box{border-radius:var(--radius);overflow:hidden;background:#E3DEE8;
+      display:grid;place-items:center;padding:10px;min-height:0}
+    .preview-box canvas{display:block;border-radius:10px}
+    .preview-box:not(.zoomed) canvas{width:auto!important;height:auto!important;max-width:100%;max-height:min(640px,72vh)}
+    .slot-list{display:grid;gap:10px;margin:0 0 14px}
+    .slot-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+      background:#F7F3EC;border:1.5px solid #C4BCCB;border-radius:14px;padding:10px 12px}
+    .slot-thumb{flex:0 0 40px;width:40px;height:54px;border-radius:8px;overflow:hidden;
+      background:#2A2438;display:grid;place-items:center;color:#F7F3EC;
+      font-weight:800;font-size:15px}
+    .slot-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .slot-name{font-weight:700;font-size:14px}
+    .slot-file{color:#655E70;font-size:12.5px;overflow-wrap:anywhere}
+    .slot-fit{display:flex;gap:6px;margin-left:auto}
+    .slot-fit label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #C4BCCB;
+      background:#E3DEE8;border-radius:999px;padding:6px 11px;font-weight:700;
+      font-size:12.5px;cursor:pointer}
+    .slot-fit label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#F7F3EC}
+    .slot-fit input{accent-color:var(--accent);width:14px;height:14px;margin:0}
+    .slot-fit label:has(input:checked) input{accent-color:#F7F3EC}
+    .note{color:#655E70;font-size:13px;margin:10px 0 0}
+    .field{margin-bottom:16px}
+    .field:last-child{margin-bottom:4px}
+    .field label{display:block;font-weight:600;margin-bottom:6px}
+    .field input[type="text"]{width:100%;font:inherit;font-weight:600;
+      background:#F7F3EC;color:#26222E;border:1.5px solid #C4BCCB;border-radius:12px;
+      padding:11px 13px}
+    .panel h2{font-size:17px;margin:0 0 10px;color:var(--ink)}
+    .actions .btn{padding:10px 8px;font-size:14px;white-space:nowrap}
+  </style>
+</head>
+<body>
+  <main class="wrap fade-in">
+    <header class="topbar">
+      <a class="logo" href="../" aria-label="Tulung">
+        <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M6 14 Q24 6 42 14" stroke="#26222E" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 13 V38" stroke="#26222E" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="6" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="42" cy="14" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <circle cx="24" cy="40" r="4" fill="#EDE6DA" stroke="#26222E" stroke-width="3"/>
+          <path d="M24 15 l1.8 3.6 3.9.6 -2.8 2.8.7 3.9 -3.6-1.9 -3.6 1.9.7-3.9-2.8-2.8 3.9-.6z" fill="#D9C58A"/>
+        </svg>
+        TULUNG
+      </a>
+    </header>
+
+    <section class="workspace">
+      <a class="back" href="../">&lsaquo; Tools</a>
+      <p class="eyebrow" style="margin:16px 0 0">Area kerja · Editing</p>
+      <h1>Beat Frame</h1>
+      <p class="lead">Template JJ siap pakai. Ganti fotonya, geraknya sudah terkunci mengikuti ketukan.</p>
+
+      <div class="preset-list" id="preset-list" role="group" aria-label="Preset"></div>
+
+      <div class="preview-box">
+        <canvas id="preview" width="405" height="720" aria-label="Pratinjau template Beat Frame"></canvas>
+      </div>
+      <div class="timeline">
+        <span class="tl-label">Timeline</span>
+        <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Geser waktu pratinjau">
+        <output id="scrub-out">0.0 sec</output>
+      </div>
+
+      <div class="panel">
+        <h2>Foto</h2>
+        <div class="slot-list" id="slot-list"></div>
+        <div class="field">
+          <label for="text">Text</label>
+          <input id="text" type="text" maxlength="40" value="jedag jedug" autocomplete="off">
+        </div>
+        <p class="note">Cover memenuhi layar 9:16 dan bisa memotong tepi. Contain menampilkan foto utuh di atas latar buram. Video diekspor tanpa audio, tambahkan lagu saat mengunggah. XML membawa layer Image 1 sampai 3, foto diganti di Color &amp; Fill sesudah impor.</p>
+      </div>
+
+      <div class="actions">
+        <button id="play-btn" class="btn btn-ghost" type="button">Pause</button>
+        <button id="export-xml-btn" class="btn btn-ghost" type="button">Export XML</button>
+        <button id="export-btn" class="btn btn-primary" type="button">Export Video</button>
+      </div>
+
+      <p id="status" class="status-line" role="status">Template siap. Ganti foto lalu ekspor.</p>
+    </section>
+
+    <footer>
+      <p>&copy; 2026 Tulung &middot; Lisensi MIT</p>
+    </footer>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="beat.js"></script>
+  <script src="app.js"></script>
+  <script src="../editor.js"></script>
+</body>
+</html>
