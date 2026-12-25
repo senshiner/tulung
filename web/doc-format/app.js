@@ -553,10 +553,18 @@ function renderReport(report) {
 function renderCompare(before, after) {
   const beforeLines = summaryLines(before);
   const afterLines = summaryLines(after);
-  compareBody.innerHTML = `
-    <p><strong>Sebelum:</strong><br>${beforeLines.join('<br>')}</p>
-    <p><strong>Sesudah:</strong><br>${afterLines.join('<br>')}</p>
-  `;
+  compareBody.textContent = '';
+  [['Sebelum:', beforeLines], ['Sesudah:', afterLines]].forEach(([label, lines]) => {
+    const para = document.createElement('p');
+    const head = document.createElement('strong');
+    head.textContent = label;
+    para.appendChild(head);
+    lines.forEach((line) => {
+      para.appendChild(document.createElement('br'));
+      para.appendChild(document.createTextNode(line));
+    });
+    compareBody.appendChild(para);
+  });
   compareSection.style.display = 'block';
 }
 
