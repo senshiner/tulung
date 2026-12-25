@@ -22,6 +22,10 @@ const modeCards = document.querySelectorAll('.mode-card');
 let pdf = null; // { name, data: Uint8Array, pages: number|null }
 let wasmPromise = null;
 let resultFiles = []; // { name, bytes, url }
+let stateVersion = 0; // naik tiap file/mode/rentang berubah
+let addGeneration = 0; // pilihan file terakhir yang menang
+let validating = false;
+let converting = false;
 
 function loadWasm() {
   if (!wasmPromise) {
@@ -29,8 +33,15 @@ function loadWasm() {
       await mod.default();
       return mod;
     });
+    // Kegagalan muat tidak boleh mengunci tombol selamanya:
+    // kosongkan cache supaya percobaan berikutnya memuat lagi.
+    wasmPromise.catch(() => { wasmPromise = null; });
   }
   return wasmPromise;
+}
+
+function errorText(error) {
+  return String(error).replace(/^Error:\s*/, '').replace(/\.+$/, '');
 }
 
 function showError(message) {
@@ -52,8 +63,28 @@ function isPdfFile(file) {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 }
 
+// Header "%PDF-" wajib ada di 1024 byte pertama (spesifikasi PDF
+// mengizinkan sampah di depannya). Menangkap file kosong dan file
+// bukan-PDF yang diganti nama jadi .pdf.
+function hasPdfHeader(data) {
+  const head = new TextDecoder('latin1').decode(data.subarray(0, 1024));
+  return head.includes('%PDF-');
+}
+
 function selectedMode() {
   return document.querySelector('input[name="split-mode"]:checked').value;
+}
+
+// Hasil hanya valid untuk file/mode/rentang persis saat dibuat.
+// Membuangnya juga mencabut URL unduhan supaya blob lama bebas.
+function hideResult() {
+  resultSection.style.display = 'none';
+  resultFiles.forEach((file) => URL.revokeObjectURL(file.url));
+  resultFiles = [];
+}
+
+function refreshConvert() {
+  convertBtn.disabled = !pdf || validating || converting;
 }
 
 modeCards.forEach((card) => {
@@ -61,32 +92,86 @@ modeCards.forEach((card) => {
     modeCards.forEach((c) => c.classList.remove('selected'));
     card.classList.add('selected');
     rangesGroup.style.display = selectedMode() === 'custom' ? 'block' : 'none';
-    resultSection.style.display = 'none';
+    stateVersion += 1;
+    hideResult();
   });
 });
 
 async function addFile(fileListInput) {
+  const all = Array.from(fileListInput);
+  if (!all.length) return;
+  const generation = ++addGeneration;
   hideError();
-  const picked = Array.from(fileListInput).filter(isPdfFile);
+  const picked = all.filter(isPdfFile);
   if (!picked.length) {
-    showError('Pilih file PDF.');
+    showError(pdf
+      ? `File ditolak, bukan PDF: ${all.map((f) => f.name).join(', ')}. File lama tetap dipakai.`
+      : 'Pilih file PDF.');
     return;
   }
   const file = picked[0];
-  const buffer = await file.arrayBuffer();
-  pdf = { name: file.name, data: new Uint8Array(buffer), pages: null };
-  fileInfo.textContent = `${pdf.name} (${formatSize(pdf.data.length)})`;
-  fileSection.style.display = 'block';
-  convertBtn.disabled = false;
-  resultSection.style.display = 'none';
+  const extras = all.filter((f) => f !== file);
+  validating = true;
+  refreshConvert();
+  let data;
   try {
-    const { jumlah_halaman } = await loadWasm();
-    pdf.pages = jumlah_halaman(pdf.data);
-    fileInfo.textContent =
-      `${pdf.name} (${formatSize(pdf.data.length)} · ${pdf.pages} halaman)`;
-  } catch (error) {
-    showError(`File tidak terbaca: ${String(error).replace(/\.+$/, '')}.`);
-    convertBtn.disabled = true;
+    data = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    if (generation !== addGeneration) return;
+    validating = false;
+    refreshConvert();
+    showError(pdf
+      ? `File ${file.name} tidak terbaca. File lama tetap dipakai.`
+      : `File ${file.name} tidak terbaca.`);
+    return;
+  }
+  if (generation !== addGeneration) return; // pilihan lebih baru menang
+  if (!hasPdfHeader(data)) {
+    validating = false;
+    refreshConvert();
+    showError(pdf
+      ? `File ditolak, bukan PDF valid: ${file.name}. File lama tetap dipakai.`
+      : `File ditolak, bukan PDF valid: ${file.name}. Pilih file PDF.`);
+    return;
+  }
+  // File baru baru menggantikan yang lama sesudah terbukti terbaca,
+  // jadi file rusak tidak menghancurkan keadaan yang masih jalan.
+  // Pengecualian: mesin WASM gagal dimuat (mis. jaringan) bukan
+  // salah file; file diterima dan tombol Split jadi jalur retry.
+  let wasm = null;
+  try {
+    wasm = await loadWasm();
+  } catch { /* ditangani di bawah sebagai pages=null */ }
+  if (generation !== addGeneration) return;
+  let pages = null;
+  if (wasm) {
+    try {
+      pages = wasm.jumlah_halaman(data);
+    } catch (error) {
+      validating = false;
+      refreshConvert();
+      showError(pdf
+        ? `File tidak terbaca: ${errorText(error)}. File lama tetap dipakai.`
+        : `File tidak terbaca: ${errorText(error)}.`);
+      return;
+    }
+  }
+  if (generation !== addGeneration) return;
+  pdf = { name: file.name, data, pages };
+  stateVersion += 1;
+  validating = false;
+  fileInfo.textContent = pages === null
+    ? `${pdf.name} (${formatSize(pdf.data.length)})`
+    : `${pdf.name} (${formatSize(pdf.data.length)} · ${pages} halaman)`;
+  fileSection.style.display = 'block';
+  hideResult();
+  refreshConvert();
+  if (!wasm) {
+    showError('Mesin PDF gagal dimuat. Periksa koneksi lalu tekan Split PDF untuk mencoba lagi.');
+  } else if (extras.length) {
+    showError(`Hanya file pertama yang dipakai: ${file.name}. File lain diabaikan: ${extras.map((f) => f.name).join(', ')}.`);
+  } else {
+    hideError();
   }
 }
 
@@ -102,6 +187,10 @@ dropArea.addEventListener('dragleave', () => dropArea.classList.remove('highligh
 dropArea.addEventListener('drop', (event) => {
   event.preventDefault();
   dropArea.classList.remove('highlight');
+  if (!event.dataTransfer.files.length) {
+    showError('Tidak ada file yang dijatuhkan. Pilih file PDF.');
+    return;
+  }
   addFile(event.dataTransfer.files);
 });
 
@@ -153,6 +242,7 @@ function zipStore(files) {
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
+    local.setUint16(12, 0x21, true); // tanggal DOS 1980-01-01, bukan nol
     local.setUint32(14, crc, true);
     local.setUint32(18, file.bytes.length, true);
     local.setUint32(22, file.bytes.length, true);
@@ -163,6 +253,7 @@ function zipStore(files) {
     entry.setUint32(0, 0x02014b50, true);
     entry.setUint16(4, 20, true);
     entry.setUint16(6, 20, true);
+    entry.setUint16(14, 0x21, true);
     entry.setUint32(16, crc, true);
     entry.setUint32(20, file.bytes.length, true);
     entry.setUint32(24, file.bytes.length, true);
@@ -182,7 +273,11 @@ function zipStore(files) {
     { type: 'application/zip' });
 }
 
-rangesInput.addEventListener('input', () => { resultSection.style.display = 'none'; });
+
+rangesInput.addEventListener('input', () => {
+  stateVersion += 1;
+  hideResult();
+});
 downloadAllBtn.addEventListener('click', () => {
   if (!resultFiles.length) return;
   const url = URL.createObjectURL(zipStore(resultFiles));
@@ -194,19 +289,31 @@ downloadAllBtn.addEventListener('click', () => {
 });
 
 convertBtn.addEventListener('click', async () => {
+  if (!pdf || validating || converting) return;
   hideError();
   const mode = selectedMode();
   if (mode === 'custom' && !rangesInput.value.trim()) {
     showError('Tulis rentang, contoh 1-2,3.');
     return;
   }
-  convertBtn.disabled = true;
+  converting = true;
+  refreshConvert();
   loadingEl.style.display = 'block';
+  const version = stateVersion;
+  const snapshot = pdf;
+  const ranges = mode === 'each' ? '' : rangesInput.value.trim();
   try {
-    const { pisah_pdf } = await loadWasm();
+    let wasm;
+    try {
+      wasm = await loadWasm();
+    } catch (error) {
+      showError(`Gagal memuat mesin PDF: ${errorText(error)}. Periksa koneksi lalu coba lagi.`);
+      return;
+    }
     // String kosong di WASM berarti satu file per halaman.
-    const parts = pisah_pdf(pdf.data, mode === 'each' ? '' : rangesInput.value.trim());
-    resultFiles.forEach((file) => URL.revokeObjectURL(file.url));
+    const parts = wasm.pisah_pdf(snapshot.data, ranges);
+    if (version !== stateVersion) return; // keadaan berubah: hasil basi
+    hideResult();
     const names = resultNames(mode, parts.length);
     resultFiles = parts.map((bytes, index) => ({
       name: names[index],
@@ -235,10 +342,11 @@ convertBtn.addEventListener('click', async () => {
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
-    resultSection.style.display = 'none';
-    showError(`Gagal memisahkan PDF: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
+    hideResult();
+    showError(`Gagal memisahkan PDF: ${errorText(error)}.`);
   } finally {
+    converting = false;
     loadingEl.style.display = 'none';
-    convertBtn.disabled = !pdf;
+    refreshConvert();
   }
 });

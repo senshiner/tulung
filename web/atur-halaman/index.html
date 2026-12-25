@@ -37,7 +37,7 @@
         <input id="file-input" class="visually-hidden" type="file" accept="application/pdf,.pdf">
       </label>
 
-      <div id="error" class="brutal-border" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
+      <div id="error" class="brutal-border" role="alert" aria-live="polite" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
 
       <div id="file-section" style="display:none; margin-top:24px;">
         <h2>File</h2>
@@ -68,7 +68,7 @@
       <h2>PDF Ready</h2>
       <div id="result-summary" class="result-summary"></div>
       <p class="result-row">
-        <label style="font-weight:700;">File Name:</label>
+        <label for="filename" style="font-weight:700;">File Name:</label>
         <input id="filename" type="text" value="tulung-organized"> <strong>.pdf</strong>
       </p>
       <p>

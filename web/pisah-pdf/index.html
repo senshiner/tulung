@@ -37,7 +37,7 @@
         <input id="file-input" class="visually-hidden" type="file" accept="application/pdf,.pdf">
       </label>
 
-      <div id="error" class="brutal-border" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
+      <div id="error" class="brutal-border" role="alert" aria-live="polite" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
 
       <div id="file-section" style="display:none; margin-top:24px;">
         <h2>File</h2>
@@ -55,7 +55,7 @@
           </label>
         </div>
         <div id="ranges-group" class="option-group" style="display:none;">
-          <p class="option-label">Ranges</p>
+          <p class="option-label"><label for="ranges">Ranges</label></p>
           <input id="ranges" type="text" placeholder="1-2,3" style="width:100%; padding:10px; font-weight:700; border:1.5px solid #C4BCCB; box-sizing:border-box;">
           <p class="hint-line">Contoh: 1-2,3 jadi dua file.</p>
         </div>
