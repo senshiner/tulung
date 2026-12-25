@@ -266,7 +266,37 @@ pub fn rules_from_json(json: &str) -> Result<ApplyRules, String> {
 /// Baca profil kustom dari JSON yang dikirim shell web (formulir
 /// profil). Kolom kosong di JSON berarti None (aspek itu tidak diubah).
 pub fn profile_from_json(json: &str) -> Result<Profile, String> {
-    serde_json::from_str(json).map_err(|err| format!("Profil tidak valid: {err}"))
+    let profile: Profile =
+        serde_json::from_str(json).map_err(|err| format!("Profil tidak valid: {err}"))?;
+    validate_profile(&profile)?;
+    Ok(profile)
+}
+
+/// Tolak nilai profil yang mustahil sebelum pindai/perbaikan, supaya
+/// nilai ekstrem dari formulir atau link profil tidak tertulis ke DOCX.
+fn validate_profile(profile: &Profile) -> Result<(), String> {
+    fn check(label: &str, value: Option<f64>, min: f64, max: f64, unit: &str) -> Result<(), String> {
+        if let Some(v) = value {
+            if !v.is_finite() || v < min || v > max {
+                return Err(format!(
+                    "{label} harus antara {} dan {} {unit}.",
+                    format_range(min),
+                    format_range(max)
+                ));
+            }
+        }
+        Ok(())
+    }
+    fn format_range(v: f64) -> String {
+        if v.fract() == 0.0 { format!("{}", v as i64) } else { format!("{v}").replace('.', ",") }
+    }
+    check("Ukuran isi", profile.size_pt, 6.0, 72.0, "pt")?;
+    check("Spasi", profile.line_spacing, 0.5, 4.0, "")?;
+    check("Margin atas", profile.margin_top_cm.map(|v| v as f64), 0.0, 10.0, "cm")?;
+    check("Margin kanan", profile.margin_right_cm.map(|v| v as f64), 0.0, 10.0, "cm")?;
+    check("Margin bawah", profile.margin_bottom_cm.map(|v| v as f64), 0.0, 10.0, "cm")?;
+    check("Margin kiri", profile.margin_left_cm.map(|v| v as f64), 0.0, 10.0, "cm")?;
+    Ok(())
 }
 
 /// Satu baris hitungan untuk laporan: nilai tampil + jumlah kemunculan.
@@ -2488,6 +2518,15 @@ mod tests {
     #[test]
     fn profil_json_tidak_valid_ditolak() {
         assert!(profile_from_json("bukan json").is_err());
+        for json in [
+            r#"{"name":"X","size_pt":0}"#,
+            r#"{"name":"X","size_pt":999999}"#,
+            r#"{"name":"X","line_spacing":-2}"#,
+            r#"{"name":"X","margin_top_cm":-10}"#,
+            r#"{"name":"X","margin_bottom_cm":9999}"#,
+        ] {
+            assert!(profile_from_json(json).is_err(), "{json}");
+        }
         // JSON parsial tetap valid: kolom yang tidak ada berarti None
         // (aspek itu tidak diubah).
         let partial = profile_from_json(r#"{"name":"X"}"#).unwrap();
@@ -2892,10 +2931,10 @@ mod tests {
         assert_eq!(profile.font.as_deref(), Some("Times New Roman"));
         assert_eq!(profile.size_pt, Some(12.0));
         assert_eq!(profile.line_spacing, Some(1.5));
-        assert_eq!(profile.margin_top_cm, Some(4.0));
-        assert_eq!(profile.margin_right_cm, Some(3.0));
-        assert_eq!(profile.margin_bottom_cm, Some(3.0));
-        assert_eq!(profile.margin_left_cm, Some(4.0));
+        assert_eq!(profile.margin_top_cm.map(|v| v as f64), Some(4.0));
+        assert_eq!(profile.margin_right_cm.map(|v| v as f64), Some(3.0));
+        assert_eq!(profile.margin_bottom_cm.map(|v| v as f64), Some(3.0));
+        assert_eq!(profile.margin_left_cm.map(|v| v as f64), Some(4.0));
         // Pindai menemukan margin kiri fixture (2 cm) menyimpang.
         let report = scan_json(&fixture("campuran.docx"), "makalah");
         let margin_issue = report["issues"]

@@ -141,6 +141,32 @@ function fillProfileForm(profile) {
   setFontSelect(profileHeadingFontInput, profile.heading_font);
 }
 
+const PROFILE_RANGES = [
+  [profileSizeInput, 'Ukuran isi', 6, 72, 'pt'],
+  [profileSpacingInput, 'Spasi', 0.5, 4, ''],
+  [profileMarginTopInput, 'Margin atas', 0, 10, 'cm'],
+  [profileMarginRightInput, 'Margin kanan', 0, 10, 'cm'],
+  [profileMarginBottomInput, 'Margin bawah', 0, 10, 'cm'],
+  [profileMarginLeftInput, 'Margin kiri', 0, 10, 'cm'],
+];
+
+function formatRange(value) {
+  return String(value).replace('.', ',');
+}
+
+// Kosong berarti tidak diubah. Selain itu harus angka dalam rentang
+// masuk akal; nilai mustahil tidak boleh sampai ke pindai/perbaikan.
+function profileValidationError() {
+  for (const [input, label, min, max, unit] of PROFILE_RANGES) {
+    if (!input.value.trim()) continue;
+    const value = parseNum(input.value);
+    if (value === null || value < min || value > max) {
+      return `${label} harus antara ${formatRange(min)} dan ${formatRange(max)}${unit ? ` ${unit}` : ''}.`;
+    }
+  }
+  return '';
+}
+
 function profileFromForm() {
   const text = (input) => {
     const value = input.value.trim();
@@ -190,7 +216,9 @@ async function initProfileForm() {
     if (shared) {
       fillProfileForm(shared);
       presetSelect.value = 'kustom';
-      profileStatus.textContent = `Profil dari link: ${shared.name}.`;
+      const invalid = profileValidationError();
+      profileStatus.textContent = invalid || `Profil dari link: ${shared.name}.`;
+      if (invalid) showError(invalid);
     } else if (typeof wasm.preset_profile === 'function') {
       fillProfileForm(JSON.parse(wasm.preset_profile('umum')));
       presetSelect.value = 'umum';
@@ -299,6 +327,8 @@ coverEndSelect.addEventListener('change', onBoundaryChange);
 contentStartSelect.addEventListener('change', onBoundaryChange);
 
 shareProfileBtn.addEventListener('click', async () => {
+  const invalid = profileValidationError();
+  if (invalid) { showError(invalid); return; }
   const profile = profileFromForm();
   const url = `${window.location.origin}${window.location.pathname}#profil=${toBase64Url(profile)}`;
   try {
@@ -321,8 +351,20 @@ shareProfileBtn.addEventListener('click', async () => {
 ].forEach((input) => {
   const rescan = () => {
     presetSelect.value = 'kustom';
-    if (!docFile) return;
     clearTimeout(rescanTimer);
+    // Hasil unduhan lama tidak lagi cocok dengan kolom yang diubah.
+    resultSection.style.display = 'none';
+    const invalid = profileValidationError();
+    if (invalid) {
+      showError(invalid);
+      profileStatus.textContent = invalid;
+      fixBtn.disabled = true;
+      return;
+    }
+    hideError();
+    profileStatus.textContent = '';
+    if (!docFile) return;
+    fixBtn.disabled = true;
     rescanTimer = setTimeout(scanDocument, 400);
   };
   input.addEventListener('input', rescan);
@@ -429,6 +471,7 @@ function renderRules(report) {
 // dicentang tapi batasnya belum valid, tombol tetap mati: perbaikan
 // tanpa batas pasti ditolak mesin, jadi jangan biarkan diklik.
 function updateFixButton(report) {
+  if (profileValidationError()) { fixBtn.disabled = true; return; }
   const current = report || lastReport;
   if (!current) {
     fixBtn.disabled = true;
@@ -520,7 +563,9 @@ function renderCompare(before, after) {
 async function scanDocument() {
   // Jangan ganggu perbaikan yang sedang jalan: pindai di sini menimpa
   // loading, menonaktifkan tombol, dan menyembunyikan hasil perbaikan.
-  if (fixing) return;
+  if (fixing || !docFile) return;
+  const invalid = profileValidationError();
+  if (invalid) { showError(invalid); fixBtn.disabled = true; return; }
   hideError();
   loadingEl.textContent = 'Memindai dokumen...';
   loadingEl.style.display = 'block';
@@ -584,13 +629,33 @@ dropArea.addEventListener('drop', (event) => {
   dropArea.classList.remove('highlight');
   addFile(event.dataTransfer.files);
 });
-removeFileBtn.addEventListener('click', () => {
+removeFileBtn.addEventListener('click', async () => {
+  clearTimeout(rescanTimer);
   docFile = null;
+  lastReport = null;
+  pageBounds = { coverEnd: null, contentStart: null };
+  if (docUrl) { URL.revokeObjectURL(docUrl); docUrl = null; }
+  downloadLink.removeAttribute('href');
+  hideError();
+  profileStatus.textContent = '';
   fileSection.style.display = 'none';
   profileSection.style.display = 'none';
   scanSection.style.display = 'none';
   resultSection.style.display = 'none';
   fixBtn.disabled = true;
+  // Profil kustom dokumen sebelumnya tidak ikut ke dokumen berikutnya.
+  try {
+    const wasm = await loadWasm();
+    if (typeof wasm.preset_profile === 'function') {
+      fillProfileForm(JSON.parse(wasm.preset_profile('umum')));
+      presetSelect.value = 'umum';
+    }
+  } catch {
+    fillProfileForm({ name: 'Standar Umum', font: 'Times New Roman', size_pt: 12,
+      line_spacing: 1.5, margin_top_cm: 4, margin_right_cm: 3,
+      margin_bottom_cm: 3, margin_left_cm: 3, heading_font: 'Times New Roman' });
+    presetSelect.value = 'umum';
+  }
 });
 
 // Nama file bisa diubah setelah dokumen jadi: perbarui nama unduhan
@@ -603,6 +668,8 @@ filenameInput.addEventListener('input', () => {
 
 fixBtn.addEventListener('click', async () => {
   if (!docFile) return;
+  const invalid = profileValidationError();
+  if (invalid) { showError(invalid); fixBtn.disabled = true; return; }
   // Batalkan pindai otomatis yang masih menunggu: kalau ia jalan di
   // tengah perbaikan, hasilnya menimpa tampilan perbaikan.
   clearTimeout(rescanTimer);

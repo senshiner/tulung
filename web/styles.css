@@ -48,7 +48,7 @@ section.brutal-border{border:2.5px solid var(--ink);box-shadow:5px 5px 0 var(--i
 .preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
   gap:10px;margin-top:14px}
 .preview-item{background:var(--bg);border:1.5px solid var(--line);border-radius:14px;
-  padding:8px;position:relative}
+  padding:8px 8px 40px;position:relative}
 .preview-item img{width:100%;max-height:150px;object-fit:contain;display:block;border-radius:8px}
 .preview-item p{font-size:12px;margin:8px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .preview-item .remove,.preview-item .move,.preview-item .rotate{

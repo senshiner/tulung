@@ -121,6 +121,7 @@ function renderPreviews() {
       <button class="move move-down" title="Geser ke bawah" ${index === images.length - 1 ? 'disabled' : ''}>&darr;</button>
     `;
     item.querySelector('.remove').addEventListener('click', () => {
+      hideError();
       URL.revokeObjectURL(img.url);
       images.splice(index, 1);
       renderPreviews();
@@ -155,9 +156,13 @@ function isImageFile(file) {
 
 async function addFiles(fileList) {
   hideError();
-  const files = Array.from(fileList).filter(isImageFile);
+  const all = Array.from(fileList);
+  const files = all.filter(isImageFile);
+  const rejected = all.filter((file) => !isImageFile(file));
   if (!files.length) {
-    showError('Pilih file gambar (JPG, PNG, WebP, BMP, GIF).');
+    showError(rejected.length
+      ? `File ditolak, bukan gambar: ${rejected.map((f) => f.name).join(', ')}.`
+      : 'Pilih file gambar (JPG, PNG, WebP, BMP, GIF).');
     return;
   }
   for (const file of files) {
@@ -170,6 +175,9 @@ async function addFiles(fileList) {
     });
   }
   renderPreviews();
+  if (rejected.length) {
+    showError(`File ditolak, bukan gambar: ${rejected.map((f) => f.name).join(', ')}. Gambar tetap ditambahkan.`);
+  }
 }
 
 fileInput.addEventListener('change', () => {
@@ -188,6 +196,7 @@ dropArea.addEventListener('drop', (event) => {
   addFiles(event.dataTransfer.files);
 });
 clearAllBtn.addEventListener('click', () => {
+  hideError();
   images.forEach((img) => URL.revokeObjectURL(img.url));
   images = [];
   renderPreviews();
