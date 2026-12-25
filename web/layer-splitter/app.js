@@ -73,21 +73,21 @@ function colorName(r, g, b) {
   if (max < 34 && d < 26) return 'Hitam';
   if (min > 222) return 'Putih';
   if (d < 20) return max < 60 ? 'Hitam' : 'Abu';
-  if (r > 175 && g > 105 && r > g && g > b && r - b > 32 && r - b < 120) return 'Kulit';
+  if (r > 175 && g > 105 && r > g && g > b && r - b > 32 && r - b < 120) return 'Krem';
   var hue;
   if (max === r) hue = ((g - b) / d) % 6;
   else if (max === g) hue = (b - r) / d + 2;
   else hue = (r - g) / d + 4;
   hue *= 60;
   if (hue < 0) hue += 360;
-  if (hue < 14 || hue >= 345) return max > 165 && g > 85 ? 'Pink' : 'Merah';
+  if (hue < 14 || hue >= 345) return max > 165 && g > 85 ? 'Merah muda' : 'Merah';
   if (hue < 45) return max < 165 ? 'Cokelat' : 'Kuning';
   if (hue < 72) return 'Kuning';
   if (hue < 175) return 'Hijau';
   if (hue < 200) return 'Biru';
-  if (hue < 255) return max < 120 ? 'Navy' : 'Biru';
+  if (hue < 255) return max < 120 ? 'Biru tua' : 'Biru';
   if (hue < 322) return 'Ungu';
-  return 'Pink';
+  return 'Merah muda';
 }
 
 // Palet median-cut berbobot dari histogram 5 bit per kanal (32768 bin).
@@ -431,6 +431,76 @@ async function splitLayers(colorTarget, minRegion, report) {
     });
   })();
 
+  // Fragmen sewarna yang terpisah (huruf teks, garis tipis, serpihan abu)
+  // digabung ke wilayah sewarna terbesar, bukan jadi layer sendiri-sendiri.
+  // Wilayah besar hanya digabung bila warnanya nyaris sama, dan tidak ada
+  // yang digabung ke latar di sini.
+  (function mergeSameColorFragments() {
+    var roots = [];
+    var seen = {};
+    for (var rpi = 0; rpi < regionCount; rpi++) {
+      var rroot = find(rpi);
+      if (!seen[rroot]) { seen[rroot] = true; roots.push(rroot); }
+    }
+    if (roots.length < 2) return;
+    var palCount = {};
+    var border = {};
+    for (var ppi = 0; ppi < n; ppi++) {
+      if (region[ppi] < 0) continue;
+      var proot = find(region[ppi]);
+      if (assign[ppi] !== 255) {
+        var pkey = proot + ':' + assign[ppi];
+        palCount[pkey] = (palCount[pkey] || 0) + 1;
+      }
+      var px2 = ppi % w, py2 = Math.floor(ppi / w);
+      if (px2 === 0 || py2 === 0 || px2 === w - 1 || py2 === h - 1) {
+        border[proot] = (border[proot] || 0) + 1;
+      }
+    }
+    var bgRoot2 = -1, bgBorder2 = 0;
+    roots.forEach(function (root) {
+      if ((border[root] || 0) > bgBorder2) {
+        bgBorder2 = border[root] || 0; bgRoot2 = root;
+      }
+    });
+    var hasBg = bgBorder2 > 0.3 * 2 * (w + h);
+    function rootName(root) {
+      var bestIdx = -1, bestN = -1;
+      Object.keys(palCount).forEach(function (key) {
+        var parts = key.split(':');
+        if (Number(parts[0]) === root && palCount[key] > bestN) {
+          bestN = palCount[key]; bestIdx = Number(parts[1]);
+        }
+      });
+      var c = bestIdx >= 0 ? palette[bestIdx]
+        : [sumR[root] / counts[root], sumG[root] / counts[root],
+           sumB[root] / counts[root]];
+      return colorName(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]));
+    }
+    roots.sort(function (a, b) { return counts[b] - counts[a]; });
+    var names = {};
+    roots.forEach(function (root) { names[root] = rootName(root); });
+    roots.forEach(function (root) {
+      if (find(root) !== root) return;
+      if (hasBg && root === bgRoot2) return;
+      for (var ti = 0; ti < roots.length; ti++) {
+        var target = roots[ti];
+        if (target === root || find(target) !== target) continue;
+        if (hasBg && target === bgRoot2) continue;
+        if (names[target] !== names[root]) continue;
+        var small = counts[root] < 0.06 * n;
+        if (!small && colorDist(root, target) >= 20) continue;
+        if (counts[target] < counts[root] && !small) continue;
+        parent[root] = target;
+        counts[target] += counts[root];
+        sumR[target] += sumR[root];
+        sumG[target] += sumG[root];
+        sumB[target] += sumB[root];
+        break;
+      }
+    });
+  })();
+
   // Piksel tepi semi-transparan ikut wilayah tetangganya.
   var pending = edgePixels;
   for (var epPass = 0; epPass < 8 && pending.length; epPass++) {
@@ -724,7 +794,7 @@ function setEditLayer(layer) {
   document.getElementById('brush-undo').disabled = true;
   if (layer) {
     document.getElementById('edit-name').textContent = layer.name;
-    say('Masking ' + layer.name + '. Usap pratinjau.');
+    say('Edit mask ' + layer.name + '. Usap pratinjau untuk mengubah area.');
     previewBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   updatePreview();
@@ -823,7 +893,7 @@ previewCanvas.addEventListener('pointermove', function (event) {
     if (!painting) return;
     painting = false;
     renderLayers();
-    say('Masking ' + editLayer.name + ' diperbarui.');
+    say('Mask ' + editLayer.name + ' diperbarui.');
   });
 });
 document.getElementById('brush-add').addEventListener('click', function () {
@@ -837,7 +907,7 @@ document.getElementById('brush-erase').addEventListener('click', function () {
   document.getElementById('brush-add').classList.remove('active');
 });
 document.getElementById('brush-size').addEventListener('input', function () {
-  document.getElementById('brush-out').textContent = this.value;
+  document.getElementById('brush-out').textContent = this.value + ' px';
 });
 document.getElementById('brush-undo').addEventListener('click', function () {
   var snap = brushUndo.pop();
@@ -852,7 +922,7 @@ document.getElementById('brush-undo').addEventListener('click', function () {
 document.getElementById('brush-done').addEventListener('click', function () {
   var name = editLayer ? editLayer.name : '';
   setEditLayer(null);
-  say('Masking ' + name + ' selesai.');
+  say('Mask ' + name + ' selesai.');
 });
 
 // Pratinjau gabungan layer yang terlihat, pola panel layer editor.
@@ -890,14 +960,24 @@ function renderLayers() {
     var eye = document.createElement('button');
     eye.className = 'eye';
     eye.type = 'button';
-    eye.textContent = layer.visible ? 'Sembunyikan' : 'Tampilkan';
-    eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
-    eye.title = 'Tampilkan atau sembunyikan layer';
+    var eyeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6' +
+      '-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"/>' +
+      '<path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.3 3.7' +
+      'M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.1-.8"/></svg>';
+    function paintEye() {
+      eye.innerHTML = layer.visible ? eyeSvg : eyeOffSvg;
+      eye.setAttribute('aria-label', layer.visible ? 'Hide layer' : 'Show layer');
+      eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
+      eye.title = layer.visible ? 'Hide layer' : 'Show layer';
+    }
+    paintEye();
     eye.addEventListener('click', function () {
       layer.visible = !layer.visible;
       row.className = layer.visible ? 'layer' : 'layer off';
-      eye.textContent = layer.visible ? 'Sembunyikan' : 'Tampilkan';
-      eye.setAttribute('aria-pressed', layer.visible ? 'true' : 'false');
+      paintEye();
       characterBtn.disabled = !layers.some(function (l) {
         return !l.isBackground && l.visible;
       });
@@ -922,9 +1002,9 @@ function renderLayers() {
     meta.textContent = layer.bbox[2] + '×' + layer.bbox[3] + ' PNG';
     var detail = document.createElement('details');
     var summary = document.createElement('summary');
-    summary.textContent = 'Detail';
+    summary.textContent = 'Position';
     var pos = document.createElement('div');
-    pos.textContent = 'Posisi ' + layer.bbox[0] + ',' + layer.bbox[1];
+    pos.textContent = 'x ' + layer.bbox[0] + ', y ' + layer.bbox[1] + ' px';
     detail.appendChild(summary);
     detail.appendChild(pos);
     info.appendChild(nameEl);
@@ -942,7 +1022,7 @@ function renderLayers() {
     var editBtn = document.createElement('button');
     editBtn.className = 'ghost';
     editBtn.type = 'button';
-    editBtn.textContent = 'Masking';
+    editBtn.textContent = 'Edit Mask';
     editBtn.style.marginTop = '8px';
     editBtn.addEventListener('click', function () { setEditLayer(layer); });
     row.appendChild(thumb);
@@ -1029,6 +1109,7 @@ function loadFile(file) {
   clearTimeout(debounceTimer);
   progressBox.style.display = 'none';
   splitBtn.disabled = true;
+  document.getElementById('char-preview').hidden = true;
   say('Memuat gambar.');
   var url = URL.createObjectURL(file);
   var img = new Image();
@@ -1054,7 +1135,7 @@ function loadFile(file) {
     previewBox.style.display = 'block';
     clearBtn.hidden = false;
     splitBtn.disabled = false;
-    say('Gambar siap. Tekan Split.');
+    say('Gambar siap. Tekan Split Layers.');
   };
   img.onerror = function () {
     URL.revokeObjectURL(url);
@@ -1187,18 +1268,39 @@ downloadAllBtn.addEventListener('click', function () {
   });
 });
 
+// Karakter dipratinjau dulu, tidak langsung diunduh.
+var charPreview = document.getElementById('char-preview');
+var charCanvasEl = document.getElementById('char-canvas');
 characterBtn.addEventListener('click', function () {
+  characterCanvas = buildCharacter();
   if (!characterCanvas) {
     say('Tidak ada layer karakter terlihat.', true);
     return;
   }
+  charCanvasEl.width = characterCanvas.width;
+  charCanvasEl.height = characterCanvas.height;
+  charCanvasEl.getContext('2d').drawImage(characterCanvas, 0, 0);
+  document.getElementById('char-info').textContent =
+    characterCanvas.width + '×' + characterCanvas.height +
+    ' PNG transparan, tanpa latar.';
+  charPreview.hidden = false;
+  say('Pratinjau karakter. Periksa dulu, lalu unduh.');
+});
+document.getElementById('char-download').addEventListener('click', function () {
+  if (!characterCanvas) return;
   characterCanvas.toBlob(function (blob) {
     if (blob) {
       saveBlob(blob, baseName + '-karakter.png');
-      say('Karakter siap diunduh.');
-      showToast('Karakter siap diunduh.');
+      say('Karakter PNG diunduh.');
+      showToast('Karakter PNG diunduh.');
     }
   }, 'image/png');
+});
+document.getElementById('char-close').addEventListener('click', function () {
+  charPreview.hidden = true;
+});
+charPreview.addEventListener('click', function (event) {
+  if (event.target === charPreview) charPreview.hidden = true;
 });
 
 fileInput.addEventListener('change', function () {
@@ -1222,6 +1324,7 @@ clearBtn.addEventListener('click', function () {
   splitBtn.disabled = true;
   progressBox.style.display = 'none';
   renderLayers();
+  document.getElementById('char-preview').hidden = true;
   say('Belum ada gambar.');
 });
 splitBtn.addEventListener('click', runSplit);
@@ -1235,7 +1338,7 @@ document.querySelectorAll('#presets button').forEach(function (btn) {
     colorsInput.value = btn.dataset.colors;
     detailInput.value = btn.dataset.detail;
     document.getElementById('colors-out').textContent = colorsInput.value;
-    document.getElementById('detail-out').textContent = detailInput.value;
+    document.getElementById('detail-out').textContent = detailInput.value + ' px';
     if (sourceCanvas && hasSplit) runSplit();
   });
 });
@@ -1247,7 +1350,7 @@ function onSlider() {
       b.dataset.detail === detailInput.value);
   });
   document.getElementById('colors-out').textContent = colorsInput.value;
-  document.getElementById('detail-out').textContent = detailInput.value;
+  document.getElementById('detail-out').textContent = detailInput.value + ' px';
   if (!sourceCanvas || !hasSplit) return;
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(runSplit, 600);

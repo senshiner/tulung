@@ -35,15 +35,15 @@
       </label>
 
       <div class="toolbar">
-        <button id="pick-btn" class="tool-btn" type="button">Pilih gambar</button>
-        <button id="clear-btn" class="tool-btn" type="button" disabled>Hapus</button>
+        <button id="pick-btn" class="tool-btn" type="button">Choose Image</button>
+        <button id="clear-btn" class="tool-btn" type="button" disabled>Remove</button>
       </div>
 
       <div class="tabs" role="tablist" aria-label="Preview">
         <button class="tab view-tab" role="tab" aria-selected="true" type="button" data-view="preview">Preview</button>
         <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="layers">Layers</button>
         <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="colors">Colors</button>
-        <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="detail">Detail</button>
+        <button class="tab view-tab" role="tab" aria-selected="false" type="button" data-view="detail">Info</button>
       </div>
 
       <div id="canvas" class="canvas">
@@ -67,9 +67,9 @@
       </div>
 
       <div class="stats" id="stats" hidden>
-        <div class="stat"><b id="stat-path">–</b><span>Path</span></div>
+        <div class="stat"><b id="stat-path">–</b><span>Paths</span></div>
         <div class="stat"><b id="stat-color">–</b><span>Colors</span></div>
-        <div class="stat"><b id="stat-size">–</b><span>Size</span></div>
+        <div class="stat"><b id="stat-size">–</b><span>File Size</span></div>
       </div>
 
       <div class="panel">
@@ -86,7 +86,7 @@
           <input id="colors" type="range" min="2" max="64" step="1" value="16">
         </div>
         <div class="slider-row">
-          <div class="slider-head"><label for="detail">Detail</label><output id="detail-out">Sedang</output></div>
+          <div class="slider-head"><label for="detail">Detail Level</label><output id="detail-out">Medium</output></div>
           <input id="detail" type="range" min="0" max="2" step="1" value="1">
         </div>
         <div class="slider-row">

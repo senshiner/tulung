@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const drop = $('drop-area'), input = $('file-input'), status = $('status');
 const traceBtn = $('trace-btn'), downloadBtn = $('download-btn'), clearBtn = $('clear-btn');
-const DETAIL = ['Rendah', 'Sedang', 'Tinggi'];
+const DETAIL = ['Low', 'Medium', 'High'];
 let fileBytes = null, fileName = 'tulung-trace', svgText = null, toastTimer = null;
 let engine = 'smooth', sourceFile = null, gradientLike = false, colorCounts = [], lastRun = null;
 for (const tab of document.querySelectorAll('.engine-tab')) {
@@ -139,7 +139,7 @@ function renderViews() {
     `File: ${fileName}`,
     `Engine: ${lastRun ? lastRun.engine : $('engine-out').textContent}`,
     `Colors dipilih: ${lastRun ? lastRun.colors : $('colors').value}, hasil ${colorCounts.length} warna.`,
-    `Detail: ${DETAIL[lastRun ? lastRun.detail : $('detail').value]}, Threshold: ${lastRun ? lastRun.threshold : $('threshold').value}.`,
+    `Detail Level: ${DETAIL[lastRun ? lastRun.detail : $('detail').value]}, Threshold: ${lastRun ? lastRun.threshold : $('threshold').value}.`,
     `Ukuran SVG: ${Math.max(1, Math.round(svgText.length / 1024))} KB.`,
   ];
   if (gradientLike) lines.push('Gambar bergradasi: hasil jadi pita warna.');

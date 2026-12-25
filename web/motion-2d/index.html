@@ -64,9 +64,9 @@
       </label>
 
       <div class="toolbar">
-        <button id="pick-btn" class="tool-btn" type="button">Pilih PNG</button>
-        <button id="merge-btn" class="tool-btn" type="button" hidden>Satu layer</button>
-        <button id="clear-btn" class="tool-btn" type="button" disabled>Hapus</button>
+        <button id="pick-btn" class="tool-btn" type="button">Choose PNG</button>
+        <button id="merge-btn" class="tool-btn" type="button" hidden>Merge Layers</button>
+        <button id="clear-btn" class="tool-btn" type="button" disabled>Remove</button>
       </div>
 
       <div class="stage-wrap">
@@ -83,29 +83,29 @@
       <div class="panel" id="ctl-panel" hidden>
         <div class="ctl-grid">
           <div class="slider-row" style="margin:0">
-            <div class="slider-head"><label for="amp">Gerak</label><output id="amp-out">100%</output></div>
+            <div class="slider-head"><label for="amp">Motion Amount</label><output id="amp-out">100%</output></div>
             <input type="range" id="amp" min="0" max="200" step="5" value="100">
           </div>
           <div>
             <p class="ctl-label">Durasi</p>
             <div class="seg" id="dur-seg">
-              <button class="tool-btn" type="button" data-dur="3" aria-pressed="true">3 detik</button>
-              <button class="tool-btn" type="button" data-dur="5" aria-pressed="false">5 detik</button>
+              <button class="tool-btn" type="button" data-dur="3" aria-pressed="true">3 sec</button>
+              <button class="tool-btn" type="button" data-dur="5" aria-pressed="false">5 sec</button>
             </div>
           </div>
           <div>
             <p class="ctl-label">Latar</p>
             <div class="seg" id="bg-seg">
-              <button class="tool-btn" type="button" data-bg="#17151F" aria-pressed="true">Gelap</button>
+              <button class="tool-btn" type="button" data-bg="#17151F" aria-pressed="true">Dark</button>
               <button class="tool-btn" type="button" data-bg="#F4EFE5" aria-pressed="false">Cream</button>
-              <button class="tool-btn" type="button" data-bg="#FFFFFF" aria-pressed="false">Putih</button>
+              <button class="tool-btn" type="button" data-bg="#FFFFFF" aria-pressed="false">White</button>
             </div>
           </div>
         </div>
       </div>
 
       <div class="actions">
-        <button id="play-btn" class="btn" type="button" disabled>Jeda</button>
+        <button id="play-btn" class="btn" type="button" disabled>Pause</button>
         <button id="export-btn" class="btn btn-primary" type="button" disabled>Export WebM</button>
       </div>
       <p class="status-line" id="status">Pilih PNG transparan untuk mulai.</p>

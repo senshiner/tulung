@@ -8,17 +8,17 @@ const MAX_SRC = 720;
 const TAU = Math.PI * 2;
 
 const PATTERNS = [
-  ['diam', 'Diam'],
-  ['sway', 'Ayun'],
-  ['nod', 'Angguk'],
-  ['float', 'Melayang'],
-  ['spin', 'Putar pelan'],
+  ['diam', 'Still'],
+  ['sway', 'Sway'],
+  ['nod', 'Nod'],
+  ['float', 'Float'],
+  ['spin', 'Slow Spin'],
 ];
 const RIGS = [
-  ['', 'Tanpa rig'],
-  ['rambut', 'Rambut'],
-  ['kepala', 'Kepala'],
-  ['badan', 'Badan'],
+  ['', 'No Rig'],
+  ['rambut', 'Hair'],
+  ['kepala', 'Head'],
+  ['badan', 'Body'],
 ];
 
 let layers = [];
@@ -413,7 +413,7 @@ function afterLoad(statusText) {
   refreshChrome();
   startAt = performance.now();
   playing = true;
-  $('play-btn').textContent = 'Jeda';
+  $('play-btn').textContent = 'Pause';
   setStatus(statusText);
 }
 
@@ -584,11 +584,11 @@ $('play-btn').addEventListener('click', () => {
   if (playing) {
     pausedT = (performance.now() - startAt) / 1000;
     playing = false;
-    $('play-btn').textContent = 'Putar';
+    $('play-btn').textContent = 'Play';
   } else {
     startAt = performance.now() - pausedT * 1000;
     playing = true;
-    $('play-btn').textContent = 'Jeda';
+    $('play-btn').textContent = 'Pause';
   }
 });
 

@@ -112,16 +112,16 @@
     requestAnimationFrame(loop);
   }
 
-  $('play-btn').textContent = playing ? 'Jeda' : 'Putar';
+  $('play-btn').textContent = playing ? 'Pause' : 'Play';
   $('play-btn').addEventListener('click', function () {
     if (playing) {
       pausedAt = ((performance.now() - startAt) / (duration() * 1000)) % 1;
       playing = false;
-      this.textContent = 'Putar';
+      this.textContent = 'Play';
     } else {
       startAt = performance.now() - pausedAt * duration() * 1000;
       playing = true;
-      this.textContent = 'Jeda';
+      this.textContent = 'Pause';
     }
   });
   $('canvas-size').addEventListener('change', fitCanvas);

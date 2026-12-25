@@ -231,20 +231,20 @@ function attrsOf(tag) {
     var d = max - min;
     if (d < 22) return 'Abu';
     // Kulit: terang, merah > hijau > biru, jarak merah-biru sedang.
-    if (r > 180 && g > 110 && r > g && g > b && r - b > 35 && r - b < 115) return 'Kulit';
+    if (r > 180 && g > 110 && r > g && g > b && r - b > 35 && r - b < 115) return 'Krem';
     var hue;
     if (max === r) hue = ((g - b) / d) % 6;
     else if (max === g) hue = (b - r) / d + 2;
     else hue = (r - g) / d + 4;
     hue = hue * 60;
     if (hue < 0) hue += 360;
-    if (hue < 15 || hue >= 345) return max > 170 && g > 90 ? 'Pink' : 'Merah';
+    if (hue < 15 || hue >= 345) return max > 170 && g > 90 ? 'Merah muda' : 'Merah';
     if (hue < 42) return max < 150 ? 'Cokelat' : 'Kuning';
     if (hue < 72) return 'Kuning';
     if (hue < 175) return 'Hijau';
     if (hue < 252) return 'Biru';
     if (hue < 322) return 'Ungu';
-    return 'Pink';
+    return 'Merah muda';
   }
 
   // Path d -> subpath absolut. Segmen: {t:'M'|'L'|'C'|'Q', p:[...]}
