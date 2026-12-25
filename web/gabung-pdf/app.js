@@ -70,6 +70,7 @@ function renderList() {
       <button class="remove brutal-border brutal-btn" title="Hapus" style="padding:2px 8px; font-weight:700; background:#ffcccc;">x</button>
     `;
     row.querySelector('.remove').addEventListener('click', () => {
+      hideError();
       files.splice(index, 1);
       renderList();
     });
@@ -93,16 +94,20 @@ function isPdfFile(file) {
 
 async function addFiles(fileListInput) {
   hideError();
-  const picked = Array.from(fileListInput).filter(isPdfFile);
-  if (!picked.length) {
-    showError('Pilih file PDF.');
-    return;
-  }
+  const all = Array.from(fileListInput);
+  const picked = all.filter(isPdfFile);
+  const rejected = all.filter((file) => !isPdfFile(file));
   for (const file of picked) {
     const buffer = await file.arrayBuffer();
     files.push({ name: file.name, data: new Uint8Array(buffer) });
   }
   renderList();
+  if (rejected.length) {
+    const names = rejected.map((file) => file.name).join(', ');
+    showError(picked.length
+      ? `File ditolak, bukan PDF: ${names}. File PDF tetap ditambahkan.`
+      : `File ditolak, bukan PDF: ${names}. Pilih file PDF.`);
+  }
 }
 
 fileInput.addEventListener('change', () => {
@@ -121,6 +126,7 @@ dropArea.addEventListener('drop', (event) => {
 });
 clearAllBtn.addEventListener('click', () => {
   files = [];
+  hideError();
   renderList();
 });
 
