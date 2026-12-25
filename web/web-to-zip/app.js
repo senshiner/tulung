@@ -1,17 +1,14 @@
 const ENDPOINT = 'https://tulung-web-zip.vercel.app/api/archive';
 const urlInput = document.getElementById('url');
 const archiveBtn = document.getElementById('archive');
+const downloadBtn = document.getElementById('download');
+const resultEl = document.getElementById('result');
+const fileNameEl = document.getElementById('file-name');
 const statusEl = document.getElementById('status');
 const statsEl = document.getElementById('stats');
-const toastEl = document.getElementById('toast');
-let toastTimer = 0;
+let resultUrl = '';
+let resultName = '';
 
-function toast(msg) {
-  toastEl.textContent = msg;
-  toastEl.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
-}
 function setStatus(msg, isError) {
   statusEl.textContent = msg;
   statusEl.classList.toggle('err', Boolean(isError));
@@ -21,13 +18,37 @@ function fmtSize(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+function clearResult() {
+  if (resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl = '';
+  resultName = '';
+  resultEl.style.display = 'none';
+  statsEl.style.display = 'none';
+  fileNameEl.textContent = '';
+}
+
+function validUrl(raw) {
+  let url = raw.trim();
+  if (!url) return null;
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  const host = parsed.hostname.toLowerCase();
+  const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
+  if (!isIp && host !== 'localhost' && !host.includes('.')) return false;
+  return url;
+}
 
 async function archive() {
-  let url = urlInput.value.trim();
-  if (!url) { setStatus('Isi URL website dulu.', true); urlInput.focus(); return; }
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  const url = validUrl(urlInput.value);
+  if (url === null) { setStatus('Isi URL website dulu.', true); urlInput.focus(); return; }
+  if (url === false) {
+    setStatus('URL tidak valid. Contoh: https://example.com', true);
+    urlInput.focus();
+    return;
+  }
   archiveBtn.disabled = true;
-  statsEl.style.display = 'none';
+  clearResult();
   setStatus('Mengambil halaman dan asetnya…');
   try {
     const res = await fetch(ENDPOINT, {
@@ -42,22 +63,21 @@ async function archive() {
     const blob = await res.blob();
     const assets = res.headers.get('X-Asset-Count') || '0';
     const skipped = Number(res.headers.get('X-Skipped-Count') || 0);
+    const failed = Number(res.headers.get('X-Failed-Count') || 0);
+    const stubCss = Number(res.headers.get('X-Stub-Css-Count') || 0);
     const disp = res.headers.get('Content-Disposition') || '';
-    const name = (disp.match(/filename="([^"]+)"/) || [])[1] || 'website.zip';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    resultName = (disp.match(/filename="([^"]+)"/) || [])[1] || 'website.zip';
+    resultUrl = URL.createObjectURL(blob);
+    fileNameEl.textContent = resultName;
     document.getElementById('stat-assets').textContent = assets;
     document.getElementById('stat-size').textContent = fmtSize(blob.size);
     statsEl.style.display = 'flex';
-    setStatus(skipped
-      ? `ZIP siap diunduh. ${skipped} aset dilewati karena batas ukuran.`
-      : 'ZIP siap diunduh.');
-    toast('ZIP siap diunduh');
+    resultEl.style.display = 'block';
+    const notes = [];
+    if (failed) notes.push(`${failed} aset gagal diambil.`);
+    if (skipped) notes.push(`${skipped} aset dilewati karena batas ukuran.`);
+    if (stubCss) notes.push(`${stubCss} file CSS dari situs kosong, tampilan offline bisa tanpa gaya.`);
+    setStatus(['ZIP selesai dibuat.', ...notes].join(' '));
   } catch (e) {
     setStatus(e.message || 'Gagal mengarsipkan. Coba lagi.', true);
   } finally {
@@ -66,5 +86,14 @@ async function archive() {
 }
 
 archiveBtn.addEventListener('click', archive);
+downloadBtn.addEventListener('click', () => {
+  if (!resultUrl) return;
+  const a = document.createElement('a');
+  a.href = resultUrl;
+  a.download = resultName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
 urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') archive(); });
-urlInput.addEventListener('input', () => setStatus(''));
+urlInput.addEventListener('input', () => { clearResult(); setStatus(''); });
