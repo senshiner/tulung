@@ -22,6 +22,7 @@ button,.card{transition:transform .12s ease,box-shadow .12s ease}
   border-radius:999px;padding:10px 20px;font-weight:700;text-decoration:none;background:var(--surface);color:var(--ink)}
 .btn-primary{background:var(--accent);color:#fff;box-shadow:4px 4px 0 var(--ink)}
 .btn-primary:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+button:disabled{opacity:.45;cursor:not-allowed}
 .btn-ghost{border-color:var(--line);font-weight:600}
 
 .badge{display:inline-block;border:1.5px solid var(--ink);border-radius:999px;padding:3px 12px;
