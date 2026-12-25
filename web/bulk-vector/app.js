@@ -5,6 +5,7 @@ const traceBtn = $('trace-btn'), zipBtn = $('zip-btn'), clearBtn = $('clear-btn'
 const DETAIL = ['Rendah', 'Sedang', 'Tinggi'];
 const MAX_FILES = 50;
 let items = [];
+let tracing = false;
 let toastTimer = null;
 
 function toast(msg) {
@@ -55,9 +56,16 @@ function render() {
   }
   $('list-panel').hidden = items.length === 0;
   const ready = items.filter((i) => i.svg).length;
-  traceBtn.disabled = !items.some((i) => i.accepted);
-  zipBtn.disabled = ready === 0;
+  traceBtn.disabled = tracing || !items.some((i) => i.accepted);
+  zipBtn.disabled = tracing || ready === 0;
   clearBtn.disabled = items.length === 0;
+}
+
+function setProgress(doneCount, total) {
+  const bar = $('progress');
+  bar.hidden = total === 0;
+  $('progress-fill').style.width =
+    total ? `${Math.round((doneCount / total) * 100)}%` : '0';
 }
 
 function addFiles(files) {
@@ -78,6 +86,7 @@ function addFiles(files) {
                    state: 'Menunggu', stateClass: '' });
     }
   }
+  setProgress(0, 0);
   render();
   if (rejected.length) {
     setStatus(`Ditolak: ${rejected.join(', ')}. Pakai PNG atau JPG.`, true);
@@ -97,6 +106,7 @@ for (const ev of ['dragleave', 'drop']) {
 drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
 clearBtn.addEventListener('click', () => {
   items = [];
+  setProgress(0, 0);
   render();
   setStatus('Belum ada gambar.');
 });
@@ -110,15 +120,19 @@ for (const id of ['colors', 'detail', 'threshold']) {
 
 traceBtn.addEventListener('click', async () => {
   const queue = items.filter((i) => i.accepted);
-  if (!queue.length) return;
+  if (!queue.length || tracing) return;
+  tracing = true;
   traceBtn.disabled = true;
   zipBtn.disabled = true;
+  setProgress(0, queue.length);
   setStatus('Membuat vector.');
   let wasm;
   try {
     wasm = await import('../pkg-trace/tulung_trace.js');
     await wasm.default();
   } catch (err) {
+    tracing = false;
+    setProgress(0, 0);
     setStatus('Mesin trace gagal dimuat. Coba lagi.', true);
     render();
     return;
@@ -148,8 +162,10 @@ traceBtn.addEventListener('click', async () => {
       item.stateClass = 'err';
       failed.push(item.file.name);
     }
+    setProgress(done + failed.length, queue.length);
     render();
   }
+  tracing = false;
   if (failed.length) {
     setStatus(`${done} SVG siap. Gagal: ${failed.join(', ')}.`, done === 0);
   } else {
