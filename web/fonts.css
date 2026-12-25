@@ -13,3 +13,11 @@
   --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
 h1,h2,h3,.logo{font-family:var(--font-display)}
+
+/* Maskot Rono setengah badan, pose beda per tool. */
+.mascot-row{display:flex;align-items:center;gap:14px}
+.mascot-row>div{min-width:0;flex:1}
+.mascot{width:112px;height:140px;object-fit:cover;object-position:top center;
+  border-radius:18px;border:1.5px solid #C4BCCB;flex:0 0 auto;background:#EDE6DA}
+.mascot-hero .mascot{width:132px;height:165px}
+@media (max-width:360px){.mascot{width:92px;height:115px}.mascot-hero .mascot{width:108px;height:135px}}
