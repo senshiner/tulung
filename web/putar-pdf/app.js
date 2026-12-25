@@ -28,6 +28,7 @@ document.querySelectorAll('.option-buttons').forEach((group) => {
     group.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('selected'));
     button.classList.add('selected');
     degrees = Number(button.dataset.value);
+    resultSection.style.display = 'none';
   });
 });
 
@@ -96,6 +97,7 @@ function outputName() {
     .replace(/[\\/:*?"<>|]/g, '-');
 }
 
+pagesInput.addEventListener('input', () => { resultSection.style.display = 'none'; });
 filenameInput.addEventListener('input', () => {
   if (!pdfUrl) return;
   downloadLink.download = `${outputName()}.pdf`;
@@ -117,6 +119,7 @@ convertBtn.addEventListener('click', async () => {
     resultSection.style.display = 'block';
     resultSection.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
+    resultSection.style.display = 'none';
     showError(`Gagal memutar PDF: ${String(error).replace(/\.+$/, '')}. Coba muat ulang halaman.`);
   } finally {
     loadingEl.style.display = 'none';

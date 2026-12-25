@@ -378,7 +378,9 @@ pub fn rotate_pdf(pdf: &[u8], degrees: i32, pages: &str) -> Result<Vec<u8>, Stri
     if total == 0 {
         return Err("PDF tidak punya halaman.".to_string());
     }
-    let targets = parse_page_numbers(pages, total, true)?;
+    let mut targets = parse_page_numbers(pages, total, true)?;
+    targets.sort_unstable();
+    targets.dedup();
     let page_map = doc.get_pages();
     for number in targets {
         let page_id = page_map[&number];
@@ -513,6 +515,14 @@ fn encode_jpeg(samples: &[u8], width: u32, height: u32, components: usize) -> Re
 /// dimampatkan. Tata letak dan teks tidak berubah.
 pub fn compress_pdf(pdf: &[u8]) -> Result<Vec<u8>, String> {
     let mut doc = load(pdf)?;
+    let pages = doc.get_pages();
+    if pages.is_empty() {
+        return Err("PDF tidak punya halaman.".to_string());
+    }
+    for page_id in pages.values() {
+        doc.get_dictionary(*page_id)
+            .map_err(|_| "File bukan PDF yang valid: halaman hilang.".to_string())?;
+    }
     let ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
     let mut replacements: Vec<(ObjectId, usize, Vec<u8>)> = Vec::new();
     for id in ids {

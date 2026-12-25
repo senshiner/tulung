@@ -39,16 +39,16 @@
       throw new Error('PSD belum didukung. Pakai RGB 8-bit.');
     }
   }
-  function collect(children, prefix, out) {
+  function collect(children, prefix, out, parentHidden) {
     (children || []).forEach(function (layer) {
       var name = safeName(layer.name, 'layer');
       if (layer.children && layer.children.length) {
-        collect(layer.children, prefix ? prefix + '-' + name : name, out);
+        collect(layer.children, prefix ? prefix + '-' + name : name, out, parentHidden || !!layer.hidden);
       } else if (layer.canvas && layer.canvas.width > 0 && layer.canvas.height > 0) {
         out.push({
           name: prefix ? prefix + '-' + name : name,
           canvas: layer.canvas,
-          hidden: !!layer.hidden,
+          hidden: parentHidden || !!layer.hidden,
           left: layer.left || 0,
           top: layer.top || 0
         });
@@ -57,15 +57,13 @@
     return out;
   }
   function uniqueNames(list) {
-    var seen = {};
+    var used = {};
     list.forEach(function (layer, i) {
-      var name = safeName(layer.name, 'layer-' + (i + 1));
-      if (seen[name]) {
-        seen[name] += 1;
-        name = name + '-' + seen[name];
-      } else {
-        seen[name] = 1;
-      }
+      var base = safeName(layer.name, 'layer-' + (i + 1)).slice(0, 180);
+      var name = base;
+      var n = 2;
+      while (used[name.toLowerCase()]) { name = base + '-' + n; n += 1; }
+      used[name.toLowerCase()] = true;
       layer.fileName = name + '.png';
     });
   }
@@ -143,6 +141,7 @@
   }
   function load(f) {
     if (!f) return;
+    reset();
     if (!/\.psd$/i.test(f.name)) {
       say('File tidak terbaca. Pakai file PSD.', true);
       return;
@@ -167,8 +166,7 @@
       render(psd);
       say(layers.length + ' layer siap diunduh.');
     }).catch(function (e) {
-      layers = [];
-      downloadAll.disabled = true;
+      reset();
       say(e && e.message ? e.message : 'File tidak terbaca. Pakai PSD RGB 8-bit.', true);
     });
   }

@@ -313,3 +313,16 @@ fn jumlah_halaman_terbaca() {
     assert_eq!(pdf_page_count(&pdf).unwrap(), 3);
     assert!(pdf_page_count(b"bukan pdf").is_err());
 }
+
+#[test]
+fn putar_halaman_duplikat_hanya_sekali() {
+    let pdf = sample_pdf(&[100.0, 110.0, 120.0]);
+    let rotated = rotate_pdf(&pdf, 90, "1,1").unwrap();
+    assert_eq!(page_rotations(&rotated), vec![90, 0, 0]);
+}
+
+#[test]
+fn kompres_menolak_pdf_tanpa_halaman() {
+    let pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
+    assert!(compress_pdf(pdf).is_err());
+}
