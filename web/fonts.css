@@ -1,0 +1,15 @@
+/* Font brand Tulung, di-host sendiri di repo.
+   Space Grotesk, Inter, JetBrains Mono: SIL Open Font License 1.1,
+   teks lisensi di fonts/OFL-*.txt. Subset latin, variable woff2. */
+@font-face{font-family:"Space Grotesk";src:url("fonts/space-grotesk.woff2") format("woff2");
+  font-weight:500 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/inter.woff2") format("woff2");
+  font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight:400 700;font-style:normal;font-display:swap}
+:root{
+  --font-display:"Space Grotesk",system-ui,sans-serif;
+  --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+h1,h2,h3,.logo{font-family:var(--font-display)}

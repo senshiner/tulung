@@ -4,49 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alight Motion XML — Tulung</title>
+<link rel="stylesheet" href="../fonts.css">
 <style>
-  :root{--cream:#F4EFE5;--ink:#17151F;--purple:#6C4CF1;--muted:#6f6a7d;--line:#ddd3c2}
+  :root{--cream:#EDE6DA;--ink:#26222E;--purple:#3B3355;--muted:#655E70;--line:#C4BCCB;--paper:#F7F3EC;--lavender:#E3DEE8;--pale:#D9C58A;--deep:#2A2438}
   *{box-sizing:border-box}
   body{margin:0;background:var(--cream);color:var(--ink);
-       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15.5px}
+       font-family:var(--font-ui);font-size:15.5px}
   header{display:flex;align-items:center;gap:10px;padding:16px 20px;max-width:560px;margin:0 auto}
   header .logo{font-weight:800;letter-spacing:.14em}
   main{max-width:560px;margin:0 auto;padding:0 16px 40px}
-  .back{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;
+  .back{display:inline-block;background:#F7F3EC;border:1px solid var(--line);border-radius:999px;
         padding:7px 16px;color:var(--ink);text-decoration:none;font-weight:600}
-  .work{background:var(--ink);color:#f4f1fa;border-radius:24px;padding:22px 18px;margin-top:14px}
-  .eyebrow{color:#b7a8f5;font-size:12px;font-weight:700;letter-spacing:.16em;margin:0}
+  .work{background:var(--paper);color:var(--ink);border:1.5px solid var(--line);border-radius:24px;padding:22px 18px;margin-top:14px}
+  .eyebrow{color:#3B3355;font-size:12px;font-weight:700;letter-spacing:.16em;margin:0}
   h1{margin:6px 0 4px;font-size:30px}
-  .sub{color:#b9b3c9;margin:0 0 18px}
-  .drop{display:block;border:2px dashed #4a4460;border-radius:18px;padding:26px 16px;
+  .sub{color:#655E70;margin:0 0 18px}
+  .drop{display:block;border:2px dashed var(--muted);border-radius:18px;padding:26px 16px;
         text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
-  .drop.over{border-color:var(--purple);background:#221e33}
+  .drop.over{border-color:var(--purple);background:var(--lavender)}
   .drop strong{display:block;font-size:17px;margin-bottom:4px}
-  .drop span{color:#b9b3c9;font-size:14px}
+  .drop span{color:#655E70;font-size:14px}
   .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
   button{font:inherit;font-weight:700;border-radius:999px;padding:11px 22px;cursor:pointer;
          border:2px solid var(--ink);transition:transform .08s}
   button:active{transform:scale(.97)}
-  .ghost{background:#262136;color:#f4f1fa;border-color:#4a4460}
-  .primary{background:var(--purple);color:#fff;box-shadow:4px 4px 0 #000}
-  .primary:disabled{opacity:.62;box-shadow:none;cursor:default}
+  .ghost{background:var(--surface,#F7F3EC);color:var(--ink);border-color:var(--line)}
+  .primary{background:var(--purple);color:#F7F3EC;box-shadow:4px 4px 0 #26222E}
+  .primary:disabled{opacity:.72;box-shadow:none;cursor:default}
   .preview{margin-top:16px;border-radius:16px;padding:14px;display:none;
-    background:repeating-conic-gradient(#2a2539 0% 25%,#211d30 0% 50%) 0 0/22px 22px}
+    background:repeating-conic-gradient(#E3DEE8 0% 25%,#E3DEE8 0% 50%) 0 0/22px 22px}
   .preview img{display:block;max-width:100%;max-height:340px;margin:0 auto}
   .stats{display:none;gap:10px;margin-top:14px}
-  .stat{flex:1;background:#262136;border-radius:14px;padding:12px}
+  .stat{flex:1;background:#E3DEE8;border-radius:14px;padding:12px}
   .stat b{display:block;font-size:22px}
-  .stat span{color:#b9b3c9;font-size:13px}
+  .stat span{color:#655E70;font-size:13px}
   .opts{display:flex;gap:10px;margin-top:16px}
-  .opts label{flex:1;color:#b9b3c9;font-size:13px;font-weight:600}
+  .opts label{flex:1;color:#655E70;font-size:13px;font-weight:600}
   .opts select{display:block;width:100%;margin-top:6px;font:inherit;font-weight:600;
-    background:#262136;color:#f4f1fa;border:1px solid #4a4460;border-radius:12px;padding:10px}
-  .status{color:#b9b3c9;margin:14px 0 0;min-height:20px}
-  .status.err{color:#ff9db1}
+    background:#E3DEE8;color:#26222E;border:1px solid #C4BCCB;border-radius:12px;padding:10px}
+  .status{color:#655E70;margin:14px 0 0;min-height:20px}
+  .status.err{color:#A33B32}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
   .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;
-    background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;
+    background:var(--ink);color:#F7F3EC;padding:11px 20px;border-radius:999px;font-weight:600;
     transition:.2s;pointer-events:none}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>

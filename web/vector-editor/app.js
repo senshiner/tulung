@@ -253,7 +253,7 @@
       var swatch = document.createElement('span');
       swatch.className = 'swatch';
       swatch.style.background = info.hex ||
-        'repeating-conic-gradient(#4a4468 0% 25%,#221e31 0% 50%) 0 0/10px 10px';
+        'repeating-conic-gradient(#D8D2DF 0% 25%,#F7F3EC 0% 50%) 0 0/10px 10px';
       var name = document.createElement('span');
       name.className = 'path-name';
       name.textContent = info.name;

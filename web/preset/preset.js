@@ -222,7 +222,7 @@
     lines.push("<?xml version='1.0' encoding='UTF-8' ?>");
     lines.push('<scene title="' + escAttr(title) + '" width="' + width + '" height="' + height +
       '" exportWidth="' + width + '" exportHeight="' + height +
-      '" precompose="dynamicResolution" bgcolor="#ff17151f" totalTime="' + durationMs +
+      '" precompose="dynamicResolution" bgcolor="#ff2A2438" totalTime="' + durationMs +
       '" fps="30" modifiedTime="0" amver="1028417" ffver="106" ' +
       'am="com.alightcreative.motion/5.0.273.1028417" amplatform="android" ' +
       'retime="freeze" retimeAdaptFPS="false">');
@@ -232,7 +232,7 @@
     lines.push('    <transform>');
     lines.push('      <location value="' + f6(cx) + ',' + f6(cy) + ',0.000000" />');
     lines.push('    </transform>');
-    lines.push('    <fillColor value="#ff221e31" />');
+    lines.push('    <fillColor value="#ff2A2438" />');
     lines.push('    <property name="size" type="vec2" value="' +
       f6(width) + ',' + f6(height) + '" />');
     lines.push('  </shape>');
@@ -258,7 +258,7 @@
     lines.push('  <text id="2003" label="' + escAttr(text.slice(0, 24)) +
       '" startTime="0" endTime="' + durationMs + '">');
     lines = lines.concat(kfLines(preset.main, cx, cy, width, height, '    '));
-    lines.push('    <fillColor value="#ff17151f" />');
+    lines.push('    <fillColor value="#ff2A2438" />');
     lines.push('    <content>' + escText(text) + '</content>');
     lines.push('  </text>');
 

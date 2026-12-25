@@ -115,7 +115,7 @@ function renderViews() {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 0';
     const sw = document.createElement('span');
-    sw.style.cssText = `width:22px;height:22px;border-radius:6px;border:1.5px solid #4a4468;background:${color}`;
+    sw.style.cssText = `width:22px;height:22px;border-radius:6px;border:1.5px solid #C4BCCB;background:${color}`;
     const label = document.createElement('span');
     label.textContent = `Layer warna ${i + 1} · ${paths} path`;
     row.append(sw, label);
@@ -127,7 +127,7 @@ function renderViews() {
   colorCounts.forEach(({ color, paths }) => {
     const chip = document.createElement('span');
     chip.title = `${color} · ${paths} path`;
-    chip.style.cssText = `width:34px;height:34px;border-radius:9px;border:1.5px solid #4a4468;background:${color}`;
+    chip.style.cssText = `width:34px;height:34px;border-radius:9px;border:1.5px solid #C4BCCB;background:${color}`;
     grid.appendChild(chip);
   });
   colorsEl.appendChild(grid);
