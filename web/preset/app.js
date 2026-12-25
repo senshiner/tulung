@@ -5,6 +5,8 @@
   var list = $('preset-list'), status = $('status'), canvas = $('preview');
   var ctx = canvas.getContext('2d');
   var current = 'zoom-beat';
+  var content = 'both';
+  var imageEl = null, imageUrl = null;
   var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var startAt = performance.now(), pausedAt = 0.65, toastTimer = null;
 
@@ -81,26 +83,54 @@
     ctx.restore();
 
     var m = frame.main;
-    var cardW = Math.min(w * 0.78, h * 0.95), cardH = cardW * 0.42;
+    var cardW = Math.min(w * 0.78, h * 0.95);
+    var cardH = cardW * (content === 'text' ? 0.42 : content === 'image' ? 0.78 : 0.92);
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, m.opacity));
     ctx.translate(w / 2 + m.dx * w, h / 2 + m.dy * h);
     ctx.rotate(m.rotation * Math.PI / 180);
     ctx.scale(m.scale, m.scale);
-    ctx.fillStyle = '#EDE6DA';
-    roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.16);
+    ctx.fillStyle = content === 'text' ? '#EDE6DA' : '#E3DEE8';
+    roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.08);
     ctx.fill();
-    var text = $('text').value.trim() || 'Teks kamu';
-    var fontSize = cardH * 0.34;
-    ctx.fillStyle = '#26222E';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    do {
-      ctx.font = '800 ' + fontSize + 'px system-ui, sans-serif';
-      if (ctx.measureText(text).width <= cardW * 0.86 || fontSize <= 10) break;
-      fontSize *= 0.92;
-    } while (fontSize > 10);
-    ctx.fillText(text, 0, 2);
+    if (content !== 'text') {
+      ctx.save();
+      roundRect(-cardW / 2, -cardH / 2, cardW, cardH, cardH * 0.08);
+      ctx.clip();
+      if (imageEl) {
+        var cover = Math.max(cardW / imageEl.naturalWidth,
+          cardH / imageEl.naturalHeight);
+        var iw = imageEl.naturalWidth * cover, ih = imageEl.naturalHeight * cover;
+        ctx.drawImage(imageEl, -iw / 2, -ih / 2, iw, ih);
+      } else {
+        ctx.fillStyle = '#655E70';
+        ctx.font = '700 ' + Math.max(13, cardW * 0.055) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Image', 0, content === 'both' ? -cardH * 0.14 : 0);
+      }
+      ctx.restore();
+    }
+    if (content !== 'image') {
+      var text = $('text').value.trim() || 'Teks kamu';
+      var textY = content === 'both' ? cardH * 0.36 : 2;
+      if (content === 'both') {
+        ctx.fillStyle = '#EDE6DA';
+        roundRect(-cardW * 0.44, textY - cardH * 0.09, cardW * 0.88, cardH * 0.18,
+          cardH * 0.05);
+        ctx.fill();
+      }
+      var fontSize = cardH * (content === 'both' ? 0.11 : 0.34);
+      ctx.fillStyle = '#26222E';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      do {
+        ctx.font = '800 ' + fontSize + 'px system-ui, sans-serif';
+        if (ctx.measureText(text).width <= cardW * 0.8 || fontSize <= 10) break;
+        fontSize *= 0.92;
+      } while (fontSize > 10);
+      ctx.fillText(text, 0, textY);
+    }
     ctx.restore();
   }
 
@@ -137,6 +167,49 @@
       this.textContent = 'Pause';
     }
   });
+  document.querySelectorAll('input[name="content"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      content = this.value;
+      $('image-field').hidden = content === 'text';
+      $('text-field').hidden = content === 'image';
+      say(content === 'text' ? 'Preset teks siap diekspor.'
+        : 'Preset gambar siap diekspor.');
+    });
+  });
+  $('image-input').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) &&
+        !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+      say('File tidak terbaca. Pakai PNG, JPG, atau WebP.', true);
+      return;
+    }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = url;
+      imageEl = img;
+      $('image-name').textContent = file.name;
+      $('remove-image').disabled = false;
+      say('Gambar masuk pratinjau.');
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      say('Gambar rusak atau bukan gambar.', true);
+    };
+    img.src = url;
+  });
+  $('remove-image').addEventListener('click', function () {
+    imageEl = null;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    $('image-name').textContent = 'Belum ada gambar.';
+    this.disabled = true;
+    say('Gambar dihapus dari pratinjau.');
+  });
+
   $('canvas-size').addEventListener('change', fitCanvas);
   $('duration').addEventListener('change', function () { startAt = performance.now(); });
 
@@ -145,6 +218,7 @@
       var size = canvasSize();
       var result = TulungPreset.generate({
         preset: current,
+        content: content,
         text: $('text').value,
         width: size.width,
         height: size.height,
@@ -155,8 +229,10 @@
       a.download = 'preset-' + current + '.xml';
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-      say('XML siap diunduh.');
-      toast('XML siap diunduh.');
+      var msg = content === 'text' ? 'XML siap diunduh.'
+        : 'XML siap. Ganti layer Image di Color & Fill.';
+      say(msg);
+      toast(msg);
     } catch (err) {
       say(err && err.message ? err.message : 'Ekspor gagal. Coba lagi.', true);
     }

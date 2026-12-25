@@ -201,10 +201,14 @@
     return lines;
   }
 
-  // opts: {preset, text, width, height, duration}
+  // opts: {preset, content: image|text|both, text, width, height, duration}
+  // XML preset adalah resep gerak: media gambar tidak ikut, layer Image
+  // diganti gambar sendiri lewat Color & Fill sesudah impor.
   function generate(opts) {
     opts = opts || {};
     var preset = findPreset(opts.preset || 'zoom-beat');
+    var content = ['image', 'text', 'both'].indexOf(opts.content) >= 0
+      ? opts.content : 'both';
     var width = Math.round(opts.width || 1080);
     var height = Math.round(opts.height || 1080);
     if (!(width > 0) || !(height > 0)) throw new Error('Ukuran canvas tidak valid.');
@@ -214,7 +218,7 @@
     var cx = width / 2, cy = height / 2;
     var unit = Math.min(width, height);
     var cardW = Math.min(width * 0.78, height * 0.95);
-    var cardH = cardW * 0.42;
+    var cardH = cardW * (content === 'text' ? 0.42 : content === 'image' ? 0.78 : 0.92);
     var circleD = unit * 0.34;
     var title = 'Preset ' + preset.name;
 
@@ -245,27 +249,34 @@
       f6(circleD) + ',' + f6(circleD) + '" />');
     lines.push('  </shape>');
 
-    lines.push('  <shape id="2002" label="Card" s=".rect" startTime="0" endTime="' +
+    var isImage = content !== 'text';
+    lines.push('  <shape id="2002" label="' + (isImage ? 'Image' : 'Card') +
+      '" s=".rect" startTime="0" endTime="' +
       durationMs + '" fillType="color" mediaFillMode="fill">');
     lines = lines.concat(kfLines(preset.main, cx, cy, width, height, '    '));
-    lines.push('    <fillColor value="#fff4efe5" />');
+    lines.push('    <fillColor value="' + (isImage ? '#ffE3DEE8' : '#fff4efe5') + '" />');
     lines.push('    <property name="size" type="vec2" value="' +
       f6(cardW) + ',' + f6(cardH) + '" />');
     lines.push('    <property name="cornerRadius" type="float" value="' +
-      f6(cardH * 0.16) + '" />');
+      f6(cardH * 0.08) + '" />');
     lines.push('  </shape>');
 
-    lines.push('  <text id="2003" label="' + escAttr(text.slice(0, 24)) +
-      '" startTime="0" endTime="' + durationMs + '">');
-    lines = lines.concat(kfLines(preset.main, cx, cy, width, height, '    '));
-    lines.push('    <fillColor value="#ff2A2438" />');
-    lines.push('    <content>' + escText(text) + '</content>');
-    lines.push('  </text>');
+    var layers = 3;
+    if (content !== 'image') {
+      layers = 4;
+      lines.push('  <text id="2003" label="' + escAttr(text.slice(0, 24)) +
+        '" startTime="0" endTime="' + durationMs + '">');
+      lines = lines.concat(kfLines(preset.main, cx,
+        content === 'both' ? cy + cardH * 0.36 : cy, width, height, '    '));
+      lines.push('    <fillColor value="#ff2A2438" />');
+      lines.push('    <content>' + escText(text) + '</content>');
+      lines.push('  </text>');
+    }
 
     lines.push('</scene>');
     var xml = lines.join('\n') + '\n';
-    return { xml: xml, layers: 4, keyframes: (xml.match(/<kf /g) || []).length,
-             title: title };
+    return { xml: xml, layers: layers, keyframes: (xml.match(/<kf /g) || []).length,
+             title: title, content: content };
   }
 
   var api = { PRESETS: PRESETS, generate: generate, sample: sample };
