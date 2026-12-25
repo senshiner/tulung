@@ -72,6 +72,36 @@ function countColors(svg) {
     .sort((a, b) => b.paths - a.paths);
 }
 
+
+// Batas Colors ditegakkan: warna fill hasil digabung ke warna terdekat
+// sampai jumlahnya tidak melebihi yang dipilih user.
+function capColors(svg, cap) {
+  const counts = countColors(svg);
+  if (counts.length <= cap) return svg;
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const kept = counts.slice(0, cap).map((c) => c.color);
+  const remap = new Map();
+  counts.slice(cap).forEach(({ color }) => {
+    if (!/^#[0-9a-f]{6}$/.test(color)) { remap.set(color, kept[0]); return; }
+    const [r, g, b] = rgb(color);
+    let best = kept[0], bestDist = Infinity;
+    kept.forEach((k) => {
+      if (!/^#[0-9a-f]{6}$/.test(k)) return;
+      const [kr, kg, kb] = rgb(k);
+      const d = (r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2;
+      if (d < bestDist) { bestDist = d; best = k; }
+    });
+    remap.set(color, best);
+  });
+  return svg.replace(/<path\b[^>]*>/gi, (tag) => {
+    const fill = tag.match(/\bfill\s*=\s*"([^"]+)"/i);
+    if (!fill) return tag;
+    const color = normalizeFill(fill[1]);
+    return remap.has(color)
+      ? tag.replace(fill[0], `fill="${remap.get(color)}"`) : tag;
+  });
+}
+
 function renderViews() {
   const layersEl = $('view-layers'), colorsEl = $('view-colors'), detailEl = $('view-detail');
   if (!svgText) {
@@ -247,6 +277,7 @@ traceBtn.addEventListener('click', async () => {
           threshold: Number($('threshold').value) },
       );
     }
+    svgText = capColors(svgText, Number($('colors').value));
     const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
     $('after-img').src = url;
     $('after-wrap').hidden = false;

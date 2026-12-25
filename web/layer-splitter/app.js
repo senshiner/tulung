@@ -447,6 +447,19 @@ async function splitLayers(colorTarget, minRegion, report) {
     pending = rest;
   }
 
+  // Ketetanggaan antar wilayah akhir, untuk tambalan di bawah tetangga.
+  var rootNeighbors = new Map();
+  for (var ani = 0; ani < regionCount; ani++) {
+    if (!neighbors[ani]) continue;
+    var aroot = find(ani);
+    neighbors[ani].forEach(function (sharedEdge, other) {
+      var oroot = find(other);
+      if (oroot === aroot) return;
+      if (!rootNeighbors.has(aroot)) rootNeighbors.set(aroot, new Set());
+      rootNeighbors.get(aroot).add(oroot);
+    });
+  }
+
   // Kumpulkan wilayah akhir: jumlah, tepi, kotak, warna rata-rata.
   report(62, 'Menyiapkan layer.');
   await nextFrame();
@@ -538,7 +551,7 @@ async function splitLayers(colorTarget, minRegion, report) {
     var cur3 = queue[qh++];
     var cx3 = cur3 % w;
     var nd3 = distIn[cur3] + 1;
-    if (nd3 > 6) continue;
+    if (nd3 > 26) continue;
     var nb3 = [cx3 > 0 ? cur3 - 1 : -1, cx3 < w - 1 ? cur3 + 1 : -1,
                cur3 >= w ? cur3 - w : -1, cur3 < n - w ? cur3 + w : -1];
     for (var nbj = 0; nbj < 4; nbj++) {
@@ -629,6 +642,19 @@ async function splitLayers(colorTarget, minRegion, report) {
           out.data[oo + 1] = srcData[so + 1] * (1 - pull) + meanG * pull;
           out.data[oo + 2] = srcData[so + 2] * (1 - pull) + meanB * pull;
           out.data[oo + 3] = srcData[so + 3] * cov;
+        } else if (isBg && rootAt[ap] >= 0 && rootAt[ap] !== fin2.root &&
+                   rootNeighbors.has(fin2.root) &&
+                   rootNeighbors.get(fin2.root).has(rootAt[ap]) &&
+                   distIn[ap] <= fillRadius) {
+          // Tambalan Latar di bawah layer tetangga: warna rata-rata latar,
+          // memudar menjauhi batas, supaya layer tetangga digeser tidak
+          // meninggalkan lubang transparan.
+          var underFade = Math.min(0.85, (fillRadius - distIn[ap]) / 5 + 0.2);
+          if (underFade <= 0) continue;
+          out.data[oo] = meanR;
+          out.data[oo + 1] = meanG;
+          out.data[oo + 2] = meanB;
+          out.data[oo + 3] = 255 * underFade;
         } else if (nearRoot[ap] === fin2.root && distOut[ap] <= fillRadius) {
           // Di bawah layer tetangga atau tepi transparan: isi warna
           // piksel sendiri terdekat, memudar di ujung tambalan.

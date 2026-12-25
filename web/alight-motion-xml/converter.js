@@ -453,12 +453,32 @@ function attrsOf(tag) {
 
   function offsetPts(pts, dist, closed) {
     var n = pts.length, out = [];
+    function normal(a, b) {
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      var len = Math.hypot(dx, dy) || 1;
+      return [-dy / len, dx / len];
+    }
     for (var i = 0; i < n; i++) {
       var prev = pts[closed ? (i + n - 1) % n : Math.max(0, i - 1)];
       var next = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
-      var dx = next[0] - prev[0], dy = next[1] - prev[1];
-      var len = Math.hypot(dx, dy) || 1;
-      out.push([pts[i][0] - dy / len * dist, pts[i][1] + dx / len * dist]);
+      if (!closed && (i === 0 || i === n - 1)) {
+        var en = normal(prev, next);
+        out.push([pts[i][0] + en[0] * dist, pts[i][1] + en[1] * dist]);
+        continue;
+      }
+      var n1 = normal(prev, pts[i]), n2 = normal(pts[i], next);
+      var mx = n1[0] + n2[0], my = n1[1] + n2[1];
+      var mlen = Math.hypot(mx, my);
+      if (mlen < 0.2) {
+        // Sudut sangat tajam: bevel dua titik, bukan miter meledak.
+        out.push([pts[i][0] + n1[0] * dist, pts[i][1] + n1[1] * dist]);
+        out.push([pts[i][0] + n2[0] * dist, pts[i][1] + n2[1] * dist]);
+        continue;
+      }
+      // Miter: skala 1/cos(setengah sudut), dibatasi 3x lebar stroke.
+      var scale = Math.min(3, 2 / mlen);
+      out.push([pts[i][0] + mx / mlen * dist * scale,
+                pts[i][1] + my / mlen * dist * scale]);
     }
     return out;
   }
