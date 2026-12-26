@@ -31,11 +31,10 @@
 
     <section class="section brutal-border">
       <label id="drop-area" class="drop-area" for="file-input">
-        <span class="drop-title"><strong>Pilih PDF</strong></span>
-        <span class="brutal-border brutal-btn pick-btn">Pilih PDF</span>
+        <span class="drop-title"><strong>Ketuk untuk pilih PDF</strong></span>
         <span class="drop-hint">Satu file PDF.</span>
-        <input id="file-input" class="visually-hidden" type="file" accept="application/pdf,.pdf">
       </label>
+      <input id="file-input" class="visually-hidden" type="file" accept="application/pdf,.pdf">
 
       <div id="error" class="brutal-border" role="alert" aria-live="polite" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
 
@@ -58,10 +57,10 @@
       </div>
     </section>
 
-    <section class="section brutal-border" style="text-align:center;">
+    <div class="convert-wrap">
       <button id="convert-btn" class="brutal-border brutal-btn convert-btn" disabled>Rotate PDF</button>
       <p id="loading" style="display:none; font-weight:700; margin-top:16px;">Memutar PDF...</p>
-    </section>
+    </div>
 
     <section id="result-section" class="section brutal-border" style="display:none;">
       <h2>PDF Ready</h2>

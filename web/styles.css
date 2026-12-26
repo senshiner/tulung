@@ -29,16 +29,15 @@ section.brutal-border{border:2.5px solid var(--ink)}
 .tool-card a.btn:active{transform:scale(.985)}
 
 .drop-area{display:block;border:2px dashed var(--line);border-radius:14px;
-  padding:16px 12px;text-align:center;cursor:pointer;background:var(--bg);
+  padding:14px 12px;text-align:center;cursor:pointer;background:var(--bg);
   transition:border-color .15s ease,background .15s ease}
 .drop-area.highlight{border-color:var(--accent);background:#E3DEE8}
 .drop-area .drop-title,.drop-area .drop-hint{display:block}
 .drop-area .drop-title{font-size:15px;font-weight:700}
-.drop-area .drop-hint{font-size:13.5px;color:var(--muted);margin-top:9px}
-.pick-btn{display:inline-block;padding:8px 16px;margin-top:10px;background:var(--accent);
-  color:#F7F3EC;font-weight:700;border:2.5px solid var(--ink);border-radius:12px}
+.drop-area .drop-hint{font-size:13px;color:var(--muted);margin-top:4px}
 
-.convert-btn{width:100%;max-width:340px;padding:10px 20px;font:inherit;font-weight:700;
+.convert-wrap{text-align:center;margin:2px 0 12px}
+.convert-btn{width:100%;max-width:340px;padding:10px 20px;box-shadow:none;font:inherit;font-weight:700;
   font-size:15px;background:var(--accent);color:#F7F3EC;border:2.5px solid var(--ink);
   border-radius:12px;cursor:pointer}
 .convert-btn:disabled{opacity:.72;cursor:not-allowed}

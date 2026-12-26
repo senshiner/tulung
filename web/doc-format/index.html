@@ -31,11 +31,10 @@
 
     <section class="section brutal-border">
       <label id="drop-area" class="drop-area" for="file-input">
-        <span class="drop-title"><strong>Tambah dokumen</strong></span>
-        <span class="brutal-border brutal-btn pick-btn">Pilih dokumen</span>
+        <span class="drop-title"><strong>Ketuk untuk tambah dokumen</strong></span>
         <span class="drop-hint">File .docx saja.</span>
-        <input id="file-input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </label>
+      <input id="file-input" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
 
       <div id="error" class="brutal-border" style="display:none; background:#F3E2DE; padding:12px; margin-top:16px; font-weight:700;"></div>
 
@@ -147,10 +146,10 @@
       </div>
     </section>
 
-    <section class="section brutal-border" style="text-align:center;">
+    <div class="convert-wrap">
       <button id="fix-btn" class="brutal-border brutal-btn convert-btn" disabled>Fix</button>
       <p id="loading" style="display:none; font-weight:700; margin-top:16px;">Memperbaiki dokumen...</p>
-    </section>
+    </div>
 
     <section id="result-section" class="section brutal-border" style="display:none;">
       <h2>Document Ready</h2>
