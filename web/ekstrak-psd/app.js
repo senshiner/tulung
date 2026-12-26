@@ -229,7 +229,6 @@
       { type: 'application/zip' });
   }
 
-  document.getElementById('pick').addEventListener('click', function () { file.click(); });
   file.addEventListener('change', function () { load(file.files[0]); file.value = ''; });
   ['dragover', 'dragenter'].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });

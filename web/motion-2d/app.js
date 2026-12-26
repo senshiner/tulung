@@ -584,7 +584,6 @@ input.addEventListener('change', () => {
   if (input.files.length) loadFiles(input.files);
   input.value = '';
 });
-$('pick-btn').addEventListener('click', () => input.click());
 
 const drop = $('drop');
 for (const ev of ['dragenter', 'dragover']) {

@@ -221,7 +221,6 @@ async function pick(file) {
   setStatus('Gambar siap. Tekan Trace.');
 }
 input.addEventListener('change', () => { pick(input.files[0]); input.value = ''; });
-$('pick-btn').addEventListener('click', () => input.click());
 for (const ev of ['dragenter', 'dragover']) {
   drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); });
 }
