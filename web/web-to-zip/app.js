@@ -14,6 +14,8 @@ const logEl = document.getElementById('log');
 const optRename = document.getElementById('opt-rename');
 const optRemove = document.getElementById('opt-remove');
 const optFlatten = document.getElementById('opt-flatten');
+const contentsEl = document.getElementById('contents');
+const contentsEmptyEl = document.getElementById('contents-empty');
 let resultUrl = '';
 let resultName = '';
 let resultFile = null;
@@ -64,6 +66,8 @@ function clearResult() {
   resultEl.style.display = 'none';
   fileNameEl.textContent = '';
   metaEl.textContent = '';
+  contentsEl.textContent = '';
+  contentsEmptyEl.hidden = false;
 }
 
 function validUrl(raw) {
@@ -78,12 +82,20 @@ function validUrl(raw) {
   return url;
 }
 
+function failWith(msg) {
+  clearResult();
+  setStatus('');
+  startPanel();
+  endPanel('FAILED', 'fail');
+  logLine(msg);
+  urlInput.focus();
+}
+
 async function archive() {
   const url = validUrl(urlInput.value);
-  if (url === null) { setStatus('Isi URL website dulu.', true); urlInput.focus(); return; }
+  if (url === null) { failWith('Isi URL website dulu.'); return; }
   if (url === false) {
-    setStatus('URL tidak valid. Contoh: https://example.com', true);
-    urlInput.focus();
+    failWith('URL tidak valid. Contoh: https://example.com');
     return;
   }
   archiveBtn.disabled = true;
@@ -124,7 +136,7 @@ async function archive() {
     logLine(`ZIP diterima: ${assets} aset, ${fmtSize(blob.size)}.`);
     if (removed) logLine(`${removed} gambar/font dibuang.`);
     if (failed) logLine(`${failed} aset gagal diambil.`);
-    if (skipped) logLine(`${skipped} aset dilewati karena batas ukuran.`);
+    if (skipped) logLine(`${skipped} aset dilewati karena batas arsip.`);
     if (stubCss) logLine(`${stubCss} file CSS dari situs kosong.`);
     endPanel('COMPLETED', 'done');
     logLine(`Selesai dalam ${elapsed()} detik.`);
@@ -136,6 +148,17 @@ async function archive() {
     if (failed) meta.push(`${failed} gagal`);
     if (skipped) meta.push(`${skipped} dilewati`);
     metaEl.textContent = meta.join(' · ');
+    let contents = [];
+    try {
+      contents = JSON.parse(decodeURIComponent(res.headers.get('X-Archive-Files') || '[]'));
+    } catch { contents = []; }
+    contentsEl.textContent = '';
+    for (const f of contents) {
+      const li = document.createElement('li');
+      li.textContent = `${f.name} · ${fmtSize(f.size)}`;
+      contentsEl.appendChild(li);
+    }
+    contentsEmptyEl.hidden = contents.length > 0;
     shareBtn.hidden = !(navigator.share && navigator.canShare &&
       navigator.canShare({ files: [resultFile] }));
     resultEl.style.display = 'block';
@@ -143,7 +166,7 @@ async function archive() {
   } catch (e) {
     endPanel('FAILED', 'fail');
     logLine(e.message || 'Gagal mengarsipkan. Coba lagi.');
-    setStatus(e.message || 'Gagal mengarsipkan. Coba lagi.', true);
+    setStatus('');
   } finally {
     archiveBtn.disabled = false;
   }

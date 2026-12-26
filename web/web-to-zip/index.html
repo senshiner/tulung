@@ -20,9 +20,9 @@
   h1{margin:5px 0 3px;font-size:24px}
   .sub{color:#655E70;margin:0 0 18px}
   label.field{display:block;color:#655E70;font-size:13px;font-weight:700;margin-bottom:6px}
-  input[type=url]{width:100%;font:inherit;color:#26222E;background:#F7F3EC;
+  input[type=text]{width:100%;font:inherit;color:#26222E;background:#F7F3EC;
     border:1.5px solid #C4BCCB;border-radius:14px;padding:13px 14px}
-  input[type=url]:focus{outline:2px solid var(--purple);outline-offset:1px}
+  input[type=text]:focus{outline:2px solid var(--purple);outline-offset:1px}
   .options{margin:16px 0 0;display:grid;gap:10px}
   .option{display:flex;align-items:center;gap:12px;background:#E3DEE8;
     border:1.5px solid #C4BCCB;border-radius:14px;padding:12px 14px;cursor:pointer;
@@ -61,6 +61,8 @@
   details{margin-top:16px;color:#655E70;font-size:14px}
   summary{cursor:pointer;font-weight:700;color:#26222E}
   details p{margin:8px 0 0}
+  .contents{font-family:var(--font-mono);font-size:12.5px;line-height:1.7;
+    margin:8px 0 0;padding:0;list-style:none;color:#26222E;overflow-wrap:anywhere}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
 </style>
 </head>
@@ -74,7 +76,7 @@
     <p class="sub">Simpan halaman website jadi arsip ZIP.</p></div><img class="mascot" src="../mascot/web-to-zip.webp?v=2" alt="Noda mengemas website ke kotak ZIP" width="560" height="700" loading="lazy"></div>
 
     <label class="field" for="url">Website URL</label>
-    <input type="url" id="url" inputmode="url" autocomplete="off" spellcheck="false"
+    <input type="text" id="url" inputmode="url" autocomplete="off" spellcheck="false"
            placeholder="https://example.com">
 
     <div class="options">
@@ -111,6 +113,8 @@
 
     <details>
       <summary>Archive Contents</summary>
+      <p id="contents-empty">Daftar file muncul setelah ZIP selesai dibuat.</p>
+      <ul class="contents" id="contents"></ul>
       <p>ZIP berisi index.html dan folder assets: CSS, JavaScript, gambar, dan font
          halaman itu. Link di dalam HTML ditulis ulang ke file lokal.</p>
       <p>Rename assets mengganti nama aset jadi asset-1, asset-2, dan seterusnya.

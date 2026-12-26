@@ -215,6 +215,19 @@ function assetName(url, type, used, rename, seq) {
 
 function collectRefs(html) {
   const refs = new Set();
+  // url() di <style> inline dan atribut style, misalnya logo latar Google.
+  for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    for (const r of cssRefs(m[1])) refs.add(r);
+  }
+  for (const m of html.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    for (const r of cssRefs(m[1] ?? m[2])) refs.add(r);
+  }
+  // Gambar pratinjau di meta, sering root-relative.
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    if (!/(?:property|name|itemprop)\s*=\s*["'](?:og:image|twitter:image|image)["']/i.test(tag)) continue;
+    const c = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (c) refs.add(c[1] ?? c[2]);
+  }
   for (const tag of html.match(ASSET_RE) || []) {
     if (/^<link/i.test(tag) &&
         !/rel\s*=\s*["'][^"']*(stylesheet|icon|preload|modulepreload|manifest)/i.test(tag)) continue;
@@ -310,10 +323,15 @@ async function archive(rawUrl, opts = {}) {
   for (let i = 0; i < refs.length; i += 6) {
     await Promise.all(refs.slice(i, i + 6).map((r) => grab(r, base)));
   }
-  // Aset di dalam CSS (font, gambar latar, @import), satu tingkat.
-  const cssFiles = files.filter((f) => f.type.includes('css') || f.name.endsWith('.css'));
+  // Aset di dalam CSS (font, gambar latar, @import), berantai: CSS yang
+  // baru masuk lewat @import ikut diproses, jadi font di dalamnya tidak hilang.
+  const processedCss = new Set();
   let stubCss = 0;
-  for (const f of cssFiles) {
+  for (;;) {
+    const f = files.find((x) => !processedCss.has(x) &&
+      (x.type.includes('css') || x.name.endsWith('.css')));
+    if (!f) break;
+    processedCss.add(f);
     let css = f.data.toString('utf8');
     if (isStubCss(css)) stubCss++;
     for (const ref of cssRefs(css)) {
@@ -340,7 +358,12 @@ async function archive(rawUrl, opts = {}) {
     { name: 'index.html', data: Buffer.from(html, 'utf8') },
     ...files.map((f) => ({ name: f.name, data: f.data })),
   ]);
-  return { zip, host: base.hostname, assets: files.length, skipped, failed, stubCss, removed };
+  const slug = base.pathname.replace(/\/+$/, '').replace(/^\/+/, '')
+    .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const zipName = slug ? `${base.hostname}-${slug}.zip` : `${base.hostname}.zip`;
+  const contents = [{ name: 'index.html', size: Buffer.byteLength(html) },
+    ...files.map((f) => ({ name: f.name, size: f.data.length }))];
+  return { zip, zipName, contents, assets: files.length, skipped, failed, stubCss, removed };
 }
 
 export default async function handler(req, res) {
@@ -348,7 +371,7 @@ export default async function handler(req, res) {
   if (ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Expose-Headers',
-      'X-Asset-Count, X-Skipped-Count, X-Failed-Count, X-Stub-Css-Count, X-Removed-Count, Content-Disposition');
+      'X-Asset-Count, X-Skipped-Count, X-Failed-Count, X-Stub-Css-Count, X-Removed-Count, X-Archive-Files, Content-Disposition');
   }
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -367,9 +390,10 @@ export default async function handler(req, res) {
   };
   if (!url) return res.status(400).json({ error: 'Isi URL website dulu.' });
   try {
-    const { zip, host, assets, skipped, failed, stubCss, removed } = await archive(String(url), opts);
+    const { zip, zipName, contents, assets, skipped, failed, stubCss, removed } = await archive(String(url), opts);
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${host}.zip"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
+    res.setHeader('X-Archive-Files', encodeURIComponent(JSON.stringify(contents)));
     res.setHeader('X-Asset-Count', String(assets));
     res.setHeader('X-Skipped-Count', String(skipped));
     res.setHeader('X-Failed-Count', String(failed));
