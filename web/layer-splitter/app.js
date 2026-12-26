@@ -788,6 +788,47 @@ async function splitLayers(colorTarget, minRegion, report, semanticSource) {
   var srcW = src.width, srcH = src.height;
   var srcData = src.getContext('2d', { willReadFrequently: true })
     .getImageData(0, 0, srcW, srcH).data;
+  // Piksel Latar terdekat untuk tiap piksel: tambalan Latar di bawah
+  // subjek memakai warna jalanan setempat, bukan rata-rata seluruh
+  // latar. Rata-rata latar foto jalanan adalah abu, dan tambalan abu
+  // itu tampil sebagai garis abu-abu mengelilingi karakter.
+  var bgRoots = new Set();
+  list.forEach(function (fin) {
+    if (semantic ? fin.semantic === 0
+        : hasBackground && fin === background) bgRoots.add(fin.root);
+  });
+  var nearBgSrc = new Int32Array(n).fill(-1);
+  var distBg = new Float32Array(n).fill(1e9);
+  if (bgRoots.size) {
+    var bq = new Int32Array(n), bqh = 0, bqt = 0;
+    for (var bgi = 0; bgi < n; bgi++) {
+      if (bgRoots.has(rootAt[bgi])) {
+        nearBgSrc[bgi] = bgi; distBg[bgi] = 0; bq[bqt++] = bgi;
+      }
+    }
+    while (bqh < bqt) {
+      var bcur = bq[bqh++], bcx = bcur % w, bnd = distBg[bcur] + 1;
+      if (bnd > 26) continue;
+      var bnb = [bcx > 0 ? bcur - 1 : -1, bcx < w - 1 ? bcur + 1 : -1,
+                 bcur >= w ? bcur - w : -1, bcur < n - w ? bcur + w : -1];
+      for (var bnbi = 0; bnbi < 4; bnbi++) {
+        var bnp = bnb[bnbi];
+        if (bnp >= 0 && distBg[bnp] > bnd) {
+          distBg[bnp] = bnd; nearBgSrc[bnp] = nearBgSrc[bcur];
+          bq[bqt++] = bnp;
+        }
+      }
+    }
+  }
+  // Warna sumber resolusi penuh dari piksel analisis terdekat.
+  function srcColorAt(analysisP) {
+    var axx = analysisP % w, ayy = Math.floor(analysisP / w);
+    var sx2 = Math.max(0, Math.min(srcW - 1,
+      Math.round((axx + 0.5) * srcW / w - 0.5)));
+    var sy2 = Math.max(0, Math.min(srcH - 1,
+      Math.round((ayy + 0.5) * srcH / h - 0.5)));
+    return (sy2 * srcW + sx2) * 4;
+  }
   var nameCounts = {};
   var result = [];
   for (var li = 0; li < list.length; li++) {
@@ -846,44 +887,45 @@ async function splitLayers(colorTarget, minRegion, report, semanticSource) {
         var so = (ly * srcW + lx) * 4;
         var oo = ((ly - by) * bw + (lx - bx)) * 4;
         if (own) {
-          // Feather: alpha melunak mengikuti jarak ke batas wilayah.
+          // Feather tipis saja, warna tepi tetap warna asli subjek.
+          // Menarik tepi ke warna rata-rata layer membuat cincin abu
+          // pada karakter gelas, yang rata-ratanya campuran jalanan.
           var cov = 0.5 + sampleSigned(fin2.root, fx3, fy3) / 1.8;
-          cov = Math.max(0.9, Math.min(1, cov));
-          if (cov <= 0) continue;
-          // Tepi dibersihkan dari warna tetangga: ditarik ke warna layer.
-          var pull = (1 - cov) * 0.3;
-          out.data[oo] = srcData[so] * (1 - pull) + meanR * pull;
-          out.data[oo + 1] = srcData[so + 1] * (1 - pull) + meanG * pull;
-          out.data[oo + 2] = srcData[so + 2] * (1 - pull) + meanB * pull;
+          cov = Math.max(0.97, Math.min(1, cov));
+          out.data[oo] = srcData[so];
+          out.data[oo + 1] = srcData[so + 1];
+          out.data[oo + 2] = srcData[so + 2];
           out.data[oo + 3] = srcData[so + 3] * cov;
         } else if (isBg && rootAt[ap] >= 0 && rootAt[ap] !== fin2.root &&
                    rootNeighbors.has(fin2.root) &&
                    rootNeighbors.get(fin2.root).has(rootAt[ap]) &&
-                   distIn[ap] <= fillRadius) {
-          // Tambalan Latar di bawah layer tetangga: warna rata-rata latar,
-          // memudar menjauhi batas, supaya layer tetangga digeser tidak
-          // meninggalkan lubang transparan.
-          var underFade = Math.min(0.85, (fillRadius - distIn[ap]) / 5 + 0.2);
+                   distBg[ap] <= fillRadius && nearBgSrc[ap] >= 0) {
+          // Tambalan Latar di bawah layer tetangga: warna piksel latar
+          // terdekat setempat, memudar menjauhi batas, supaya layer
+          // tetangga digeser tidak meninggalkan lubang transparan dan
+          // tidak ada cincin abu rata-rata latar di sekeliling subjek.
+          var underFade = Math.min(0.85, (fillRadius - distBg[ap]) / 5 + 0.2);
           if (underFade <= 0) continue;
-          out.data[oo] = meanR;
-          out.data[oo + 1] = meanG;
-          out.data[oo + 2] = meanB;
+          var bgO = srcColorAt(nearBgSrc[ap]);
+          out.data[oo] = srcData[bgO];
+          out.data[oo + 1] = srcData[bgO + 1];
+          out.data[oo + 2] = srcData[bgO + 2];
           out.data[oo + 3] = 255 * underFade;
         } else if (nearRoot[ap] === fin2.root && distOut[ap] <= fillRadius) {
           // Di bawah layer tetangga atau tepi transparan: isi warna
-          // piksel sendiri terdekat, memudar di ujung tambalan.
+          // asli piksel sendiri terdekat di resolusi sumber, bukan
+          // warna analisis yang sudah tercampur tetangga jadi abu.
           var inTransparency = rootAt[ap] < 0;
           if (inTransparency && distOut[ap] > 1.6) continue;
-          var srcP = nearSrc[ap];
-          var srcO = srcP * 4;
+          var ownO = srcColorAt(nearSrc[ap]);
           var fade = inTransparency
-            ? Math.max(0, 0.5 - (distOut[ap] - 0.5) / 1.8)
+            ? Math.max(0, 0.35 - (distOut[ap] - 0.5) / 1.8)
             : Math.min(1, (fillRadius - distOut[ap]) / 5 + 0.15);
           if (fade <= 0) continue;
-          out.data[oo] = data[srcO];
-          out.data[oo + 1] = data[srcO + 1];
-          out.data[oo + 2] = data[srcO + 2];
-          out.data[oo + 3] = data[srcO + 3] * fade;
+          out.data[oo] = srcData[ownO];
+          out.data[oo + 1] = srcData[ownO + 1];
+          out.data[oo + 2] = srcData[ownO + 2];
+          out.data[oo + 3] = srcData[ownO + 3] * fade;
         }
       }
     }
@@ -1074,18 +1116,26 @@ document.getElementById('brush-done').addEventListener('click', function () {
 });
 
 // Pratinjau gabungan layer yang terlihat, pola panel layer editor.
-// Saat masking, layer lain diredupkan agar area terpilih jelas.
+// Saat masking, alasnya gambar asli yang diredupkan dan layer terpilih
+// digambar penuh di atasnya. Meredupkan layer lain di atas pola checker
+// membuat feather tepi subjek menampakkan abu checker sebagai garis
+// abu-abu mengelilingi karakter.
 function updatePreview() {
   if (!sourceCanvas || !layers.length) return;
   previewCanvas.width = sourceCanvas.width;
   previewCanvas.height = sourceCanvas.height;
   var ctx = previewCanvas.getContext('2d');
-  layers.forEach(function (l) {
-    if (!l.visible && l !== editLayer) return;
-    ctx.globalAlpha = editLayer && l !== editLayer ? 0.3 : 1;
-    ctx.drawImage(l.canvas, l.bbox[0], l.bbox[1]);
-  });
-  ctx.globalAlpha = 1;
+  if (editLayer) {
+    ctx.drawImage(sourceCanvas, 0, 0);
+    ctx.fillStyle = 'rgba(38,34,46,0.45)';
+    ctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+    ctx.drawImage(editLayer.canvas, editLayer.bbox[0], editLayer.bbox[1]);
+  } else {
+    layers.forEach(function (l) {
+      if (!l.visible) return;
+      ctx.drawImage(l.canvas, l.bbox[0], l.bbox[1]);
+    });
+  }
   previewImg.hidden = true;
   previewCanvas.hidden = false;
   characterCanvas = buildCharacter();
