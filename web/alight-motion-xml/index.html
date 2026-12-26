@@ -68,7 +68,6 @@
     </label>
     <input class="visually-hidden" type="file" id="file" accept=".svg,image/svg+xml">
     <div class="row">
-      <button class="ghost" id="pick" type="button">Choose SVG</button>
       <button class="ghost" id="clear" type="button" hidden>Remove</button>
     </div>
 
@@ -148,7 +147,6 @@
       }
     }).catch(function () { say('File tidak terbaca. Pakai file SVG.', true); });
   }
-  document.getElementById('pick').addEventListener('click', function () { file.click(); });
   file.addEventListener('change', function () { load(file.files[0]); file.value = ''; });
   ['dragover', 'dragenter'].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });

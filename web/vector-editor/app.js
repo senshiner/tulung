@@ -381,9 +381,6 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
-  document.getElementById('pick-btn').addEventListener('click', function () {
-    fileInput.click();
-  });
   fileInput.addEventListener('change', function () {
     load(fileInput.files[0]);
     fileInput.value = '';

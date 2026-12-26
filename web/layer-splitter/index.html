@@ -115,7 +115,7 @@
 <div class="mascot-row"><div>    <p class="eyebrow">AREA KERJA &middot; EDITING</p>
     <h1>Layer Splitter</h1>
     <p class="sub">Gambar dipecah jadi layer PNG.</p>
-    <p class="limit">Pisah per wilayah warna, bukan per bagian tubuh.</p></div><img class="mascot" src="../mascot/layer-splitter.webp?v=2" alt="Noda memisah dua layer gambar" width="560" height="700" loading="lazy"></div>
+    <p class="limit">Subjek dan latar dipisah dulu, lalu dibagi per bagian dan wilayah.</p></div><img class="mascot" src="../mascot/layer-splitter.webp?v=2" alt="Noda memisah dua layer gambar" width="560" height="700" loading="lazy"></div>
 
     <label class="drop" for="file" id="drop">
       <strong>Taruh gambar di sini</strong>
@@ -124,7 +124,6 @@
     <input class="visually-hidden" type="file" id="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
     <div class="preview" id="preview"><img id="preview-img" alt="Pratinjau gambar"><canvas id="preview-canvas" hidden></canvas></div>
     <div class="row">
-      <button class="ghost" id="pick" type="button">Choose Image</button>
       <button class="ghost" id="clear" type="button" hidden>Remove</button>
     </div>
 
@@ -173,7 +172,7 @@
       Full-size PNG, same size as source
     </label>
     <p class="hint">ZIP juga berisi daftar posisi tiap layer. Nama layer bisa diganti.</p>
-    <p class="hint">Remove Background memakai model pintar di browser, unduhan pertama sekitar 26 MB lalu tersimpan di cache. Gambar tidak dikirim ke server. Paling tepat untuk orang dan subjek jelas.</p>
+    <p class="hint">Split Layers memakai model pintar di browser: subjek dipisah dari latar, bagian orang dikenali sebagai rambut, muka, kulit, baju, dan aksesori. Unduhan pertama sekitar 42 MB lalu tersimpan di cache. Gambar tidak dikirim ke server. Nama isi latar mengikuti wilayah warna, bukan tebakan gedung atau jalan.</p>
 
     <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
 

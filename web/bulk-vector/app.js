@@ -96,7 +96,6 @@ function addFiles(files) {
 }
 
 input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
-$('pick-btn').addEventListener('click', () => input.click());
 for (const ev of ['dragenter', 'dragover']) {
   drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); });
 }

@@ -2,7 +2,6 @@
 
 var fileInput = document.getElementById('file');
 var drop = document.getElementById('drop');
-var pickBtn = document.getElementById('pick');
 var clearBtn = document.getElementById('clear');
 var splitBtn = document.getElementById('split');
 var downloadAllBtn = document.getElementById('download-all');
@@ -92,13 +91,14 @@ function colorName(r, g, b) {
 
 // Palet median-cut berbobot dari histogram 5 bit per kanal (32768 bin).
 // Tidak ada array per piksel, jadi foto besar tetap ringan.
-function buildPalette(data, target, minAlpha) {
+function buildPalette(data, target, minAlpha, semantic, wantSubject) {
   var counts = new Float64Array(32768);
   var sumR = new Float64Array(32768);
   var sumG = new Float64Array(32768);
   var sumB = new Float64Array(32768);
   for (var i = 0; i < data.length; i += 4) {
     if (data[i + 3] < minAlpha) continue;
+    if (semantic && ((semantic[i / 4] > 0) !== wantSubject)) continue;
     var bin = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
     var weight = data[i + 3] / 255;
     counts[bin] += weight;
@@ -171,7 +171,7 @@ function buildPalette(data, target, minAlpha) {
   return { lut: lut, palette: palette };
 }
 
-async function splitLayers(colorTarget, minRegion, report) {
+async function splitLayers(colorTarget, minRegion, report, semanticSource) {
   // Snapshot sumber: ganti gambar di tengah proses tidak mencampur hasil.
   var src = sourceCanvas;
   // Analisis di ukuran kecil, hasil PNG tetap ukuran sumber.
@@ -196,20 +196,57 @@ async function splitLayers(colorTarget, minRegion, report) {
 
   report(8, 'Membaca warna.');
   await nextFrame();
-  var pal = buildPalette(data, colorTarget, minAlpha);
-  if (!pal) return null;
-  var lut = pal.lut;
-  var palette = pal.palette;
+  // Peta semantik dari remove background + model bagian orang. Label:
+  // 0 latar, 1 rambut, 2 kulit badan, 3 muka, 4 baju, 5 aksesori,
+  // 6 subjek lain. Wilayah tidak pernah menyeberang label ini, jadi
+  // latar dan karakter tidak tercampur walau warnanya mirip.
+  var semantic = null;
+  if (semanticSource && semanticSource.labels) {
+    semantic = new Uint8Array(n);
+    for (var sy = 0; sy < h; sy++) {
+      var srcY = Math.min(semanticSource.height - 1,
+        Math.floor((sy + 0.5) * semanticSource.height / h));
+      for (var sx = 0; sx < w; sx++) {
+        var srcX = Math.min(semanticSource.width - 1,
+          Math.floor((sx + 0.5) * semanticSource.width / w));
+        semantic[sy * w + sx] =
+          semanticSource.labels[srcY * semanticSource.width + srcX];
+      }
+    }
+  }
+  var palette, bgLut = null, subjectLut = null, subjectOffset = 0;
+  if (semantic) {
+    var bgPal = buildPalette(data, colorTarget,
+      minAlpha, semantic, false);
+    var subjectPal = buildPalette(data, colorTarget, minAlpha, semantic, true);
+    if (!bgPal && !subjectPal) return null;
+    palette = (bgPal ? bgPal.palette : []).concat(subjectPal ? subjectPal.palette : []);
+    bgLut = bgPal ? bgPal.lut : null;
+    subjectLut = subjectPal ? subjectPal.lut : null;
+    subjectOffset = bgPal ? bgPal.palette.length : 0;
+  } else {
+    var pal = buildPalette(data, colorTarget, minAlpha);
+    if (!pal) return null;
+    palette = pal.palette;
+    subjectLut = pal.lut;
+  }
 
   // Tiap piksel masuk warna palet terdekat, per baris agar UI bernapas.
-  var assign = new Uint8Array(n).fill(255);
+  var assign = new Uint16Array(n).fill(65535);
+  var assignColor = new Uint8Array(n).fill(255);
   var edgePixels = [];
   for (var y = 0; y < h; y++) {
     var row = y * w;
     for (var x = 0; x < w; x++) {
       var i = row + x, o = i * 4, alpha = data[o + 3];
       if (alpha >= minAlpha) {
-        assign[i] = lut[((data[o] >> 3) << 10) | ((data[o + 1] >> 3) << 5) | (data[o + 2] >> 3)];
+        var bin = ((data[o] >> 3) << 10) | ((data[o + 1] >> 3) << 5) | (data[o + 2] >> 3);
+        var label = semantic ? semantic[i] : 7;
+        var colorIndex = semantic && label === 0
+          ? (bgLut ? bgLut[bin] : 0)
+          : subjectOffset + (subjectLut ? subjectLut[bin] : 0);
+        assignColor[i] = colorIndex;
+        assign[i] = label * 64 + colorIndex;
       } else if (alpha > 0) {
         edgePixels.push(i);
       }
@@ -226,9 +263,10 @@ async function splitLayers(colorTarget, minRegion, report) {
   var region = new Int32Array(n).fill(-1);
   var counts = [];
   var regionColor = [];
+  var regionSemantic = [];
   var stack = new Int32Array(n);
   for (var s = 0; s < n; s++) {
-    if (assign[s] === 255 || region[s] >= 0) continue;
+    if (assign[s] === 65535 || region[s] >= 0) continue;
     var id = counts.length;
     var color = assign[s];
     var sp = 0, count = 0;
@@ -252,7 +290,8 @@ async function splitLayers(colorTarget, minRegion, report) {
       }
     }
     counts.push(count);
-    regionColor.push(color);
+    regionColor.push(assignColor[s]);
+    regionSemantic.push(semantic ? semantic[s] : 7);
   }
   var regionCount = counts.length;
   if (!regionCount) return null;
@@ -353,20 +392,22 @@ async function splitLayers(colorTarget, minRegion, report) {
       neighbors[rid].forEach(function (sharedEdge, other) {
         var root = find(other);
         if (root === rid) return;
+        if (semantic && regionSemantic[root] !== regionSemantic[rid]) return;
         var dist = colorDist(rid, root) - Math.min(12, sharedEdge / 40);
         if (dist < bestDist) { bestDist = dist; bestRoot = root; }
       });
       // Wilayah besar pun digabung bila warnanya sangat mirip tetangga:
       // pita gradasi latar tidak pecah jadi banyak layer.
-      var similar = bestRoot >= 0 && colorDist(rid, bestRoot) < 34;
+      var similar = bestRoot >= 0 && colorDist(rid, bestRoot) < 34 &&
+        !(semantic && regionSemantic[rid] === 0 && counts[rid] >= minRegion);
       // Baji latar terkurung (termasuk di bawah ambang Detail) ke latar.
-      if (bgRoot0 >= 0 && rid !== bgRoot0 && borderCount[rid] === 0 &&
+      if (!semantic && bgRoot0 >= 0 && rid !== bgRoot0 && borderCount[rid] === 0 &&
           counts[rid] <= 0.03 * n && bgBorder0 > 0.3 * 2 * (w + h) &&
           colorDist(rid, find(bgRoot0)) < 16) {
         bestRoot = find(bgRoot0); similar = true;
       }
       if (counts[rid] >= minRegion && alive <= MAX_LAYERS && !similar) continue;
-      if (bestRoot < 0 && alive > MAX_LAYERS) {
+      if (bestRoot < 0 && alive > MAX_LAYERS && !semantic) {
         bestRoot = rid === largestRoot ? secondRoot : largestRoot;
         if (bestRoot >= 0) bestRoot = find(bestRoot);
         if (bestRoot === rid) bestRoot = -1;
@@ -400,6 +441,7 @@ async function splitLayers(colorTarget, minRegion, report) {
   // tepi gambar, jadi tidak jadi Latar dan bocor ke layer kulit. Region
   // kecil terkurung yang warnanya nyaris sama dengan latar digabung ke latar.
   (function mergeEnclosedBackground() {
+    if (semantic) return; // batas latar sudah dari remove background
     var rootStats = new Map();
     for (var wp = 0; wp < n; wp++) {
       if (region[wp] < 0) continue;
@@ -448,8 +490,8 @@ async function splitLayers(colorTarget, minRegion, report) {
     for (var ppi = 0; ppi < n; ppi++) {
       if (region[ppi] < 0) continue;
       var proot = find(region[ppi]);
-      if (assign[ppi] !== 255) {
-        var pkey = proot + ':' + assign[ppi];
+      if (assignColor[ppi] !== 255) {
+        var pkey = proot + ':' + assignColor[ppi];
         palCount[pkey] = (palCount[pkey] || 0) + 1;
       }
       var px2 = ppi % w, py2 = Math.floor(ppi / w);
@@ -482,10 +524,12 @@ async function splitLayers(colorTarget, minRegion, report) {
     roots.forEach(function (root) { names[root] = rootName(root); });
     roots.forEach(function (root) {
       if (find(root) !== root) return;
+      if (semantic && regionSemantic[root] === 0) return;
       if (hasBg && root === bgRoot2) return;
       for (var ti = 0; ti < roots.length; ti++) {
         var target = roots[ti];
         if (target === root || find(target) !== target) continue;
+        if (semantic && regionSemantic[target] !== regionSemantic[root]) continue;
         if (hasBg && target === bgRoot2) continue;
         if (names[target] !== names[root]) continue;
         var small = counts[root] < 0.06 * n;
@@ -500,6 +544,36 @@ async function splitLayers(colorTarget, minRegion, report) {
       }
     });
   })();
+
+  // Mode Standard/Smooth: satu layer per bagian orang, bukan per warna.
+  // Detailed (Colors >= 16) mempertahankan pecahan warna di tiap bagian.
+  // Serpihan latar sangat kecil digabung ke latar utama agar daftar rapi.
+  if (semantic && colorTarget < 16) {
+    var semanticRoots = {};
+    for (var sri = 0; sri < regionCount; sri++) {
+      var sroot = find(sri);
+      if (!semanticRoots[sroot]) semanticRoots[sroot] = true;
+    }
+    var largestBySemantic = {};
+    Object.keys(semanticRoots).forEach(function (key) {
+      var root = Number(key), label = regionSemantic[root];
+      if (!largestBySemantic[label] ||
+          counts[root] > counts[largestBySemantic[label]]) {
+        largestBySemantic[label] = root;
+      }
+    });
+    Object.keys(semanticRoots).forEach(function (key) {
+      var root = Number(key), label = regionSemantic[root];
+      var target = largestBySemantic[label];
+      if (root === target) return;
+      if (label === 0 && counts[root] >= 0.0015 * n) return;
+      parent[root] = target;
+      counts[target] += counts[root];
+      sumR[target] += sumR[root];
+      sumG[target] += sumG[root];
+      sumB[target] += sumB[root];
+    });
+  }
 
   // Piksel tepi semi-transparan ikut wilayah tetangganya.
   var pending = edgePixels;
@@ -542,11 +616,12 @@ async function splitLayers(colorTarget, minRegion, report) {
       var fin = finals.get(root);
       if (!fin) {
         fin = { root: root, count: 0, border: 0, r: 0, g: 0, b: 0, pal: {},
+                semantic: regionSemantic[root],
                 minX: w, minY: h, maxX: 0, maxY: 0 };
         finals.set(root, fin);
       }
       var fo = fp * 4;
-      if (assign[fp] !== 255) fin.pal[assign[fp]] = (fin.pal[assign[fp]] || 0) + 1;
+      if (assignColor[fp] !== 255) fin.pal[assignColor[fp]] = (fin.pal[assignColor[fp]] || 0) + 1;
       fin.count++;
       fin.r += data[fo]; fin.g += data[fo + 1]; fin.b += data[fo + 2];
       if (fx === 0 || fy === 0 || fx === w - 1 || fy === h - 1) fin.border++;
@@ -562,10 +637,22 @@ async function splitLayers(colorTarget, minRegion, report) {
   list.forEach(function (fin) {
     if (!background || fin.border > background.border) background = fin;
   });
-  var hasBackground = background && background.border > 0.3 * 2 * (w + h);
-  if (hasBackground) {
+  var hasBackground = semantic
+    ? list.some(function (f) { return f.semantic === 0; })
+    : background && background.border > 0.3 * 2 * (w + h);
+  if (semantic) {
+    // Urutan gambar: latar, baju, kulit, muka, rambut, aksesori, subjek lain.
+    var drawOrder = { 0: 0, 4: 1, 2: 2, 3: 3, 1: 4, 5: 5, 6: 6 };
+    list.sort(function (a, b) {
+      return drawOrder[a.semantic] - drawOrder[b.semantic] || b.count - a.count;
+    });
+  } else if (hasBackground) {
     list = [background].concat(list.filter(function (f) { return f !== background; }));
   }
+  var semanticCounts = {};
+  list.forEach(function (f) {
+    semanticCounts[f.semantic] = (semanticCounts[f.semantic] || 0) + 1;
+  });
 
   // Medan jarak bertanda dari batas wilayah: positif di dalam wilayah
   // sendiri, negatif di luar. Dipakai untuk feather tepi yang halus dan
@@ -660,9 +747,10 @@ async function splitLayers(colorTarget, minRegion, report) {
   var result = [];
   for (var li = 0; li < list.length; li++) {
     var fin2 = list[li];
-    var isBg = hasBackground && fin2 === background;
+    var isBg = semantic ? fin2.semantic === 0
+      : hasBackground && fin2 === background;
     var name;
-    if (isBg) {
+    if (isBg && !semantic) {
       name = 'Latar';
     } else {
       var domIdx = -1, domCount = -1;
@@ -671,9 +759,22 @@ async function splitLayers(colorTarget, minRegion, report) {
       });
       var dom = domIdx >= 0 ? palette[domIdx]
         : [fin2.r / fin2.count, fin2.g / fin2.count, fin2.b / fin2.count];
-      var base = colorName(Math.round(dom[0]), Math.round(dom[1]), Math.round(dom[2]));
-      nameCounts[base] = (nameCounts[base] || 0) + 1;
-      name = base + ' ' + nameCounts[base];
+      var color = colorName(Math.round(dom[0]), Math.round(dom[1]), Math.round(dom[2]));
+      if (semantic) {
+        var groupNames = { 0: 'Latar', 1: 'Rambut', 2: 'Kulit', 3: 'Muka',
+          4: 'Baju', 5: 'Aksesori', 6: 'Karakter lainnya' };
+        var group = groupNames[fin2.semantic] || 'Karakter lainnya';
+        if (fin2.semantic === 0 || semanticCounts[fin2.semantic] > 1) {
+          var named = group + ' ' + color;
+          nameCounts[named] = (nameCounts[named] || 0) + 1;
+          name = nameCounts[named] > 1 ? named + ' ' + nameCounts[named] : named;
+        } else {
+          name = group;
+        }
+      } else {
+        nameCounts[color] = (nameCounts[color] || 0) + 1;
+        name = color + ' ' + nameCounts[color];
+      }
     }
     // Tambalan di bawah tetangga: Latar lebih jauh, layer lain secukupnya.
     var fillRadius = isBg ? 24 : 3;
@@ -746,7 +847,8 @@ async function splitLayers(colorTarget, minRegion, report) {
     lctx.putImageData(out, 0, 0);
     result.push({
       name: name, canvas: layerCanvas, count: fin2.count,
-      bbox: [bx, by, bw, bh], isBackground: isBg, visible: true
+      bbox: [bx, by, bw, bh], isBackground: isBg, visible: true,
+      group: semantic ? fin2.semantic : null
     });
     if ((li & 7) === 7) {
       report(62 + Math.round(34 * li / list.length), 'Menyiapkan layer.');
@@ -1037,14 +1139,27 @@ async function runSplit() {
   progressBar.style.width = '4%';
   say('Memisahkan layer.');
   var started = performance.now();
+  var semanticNote = '';
   try {
-    var result = await splitLayers(
-      Number(colorsInput.value), Number(detailInput.value),
-      function (pct, text) {
+    var semantic = null;
+    try {
+      semantic = await getSemanticMap(function (pct, text) {
         if (token !== runToken) return;
         progressBar.style.width = pct + '%';
         say(text + ' ' + pct + '%');
       });
+    } catch (modelErr) {
+      semanticNote = ' Model pintar gagal dimuat, hasil memakai wilayah warna.';
+    }
+    if (token !== runToken) return;
+    var result = await splitLayers(
+      Number(colorsInput.value), Number(detailInput.value),
+      function (pct, text) {
+        if (token !== runToken) return;
+        var mapped = 30 + Math.round(pct * 0.7);
+        progressBar.style.width = mapped + '%';
+        say(text + ' ' + mapped + '%');
+      }, semantic);
     if (token !== runToken) return;
     if (!result || !result.length) {
       layers = [];
@@ -1059,7 +1174,7 @@ async function runSplit() {
       renderLayers();
       updatePreview();
       var seconds = ((performance.now() - started) / 1000).toFixed(1);
-      say(layers.length + ' layer siap diunduh. ' + seconds + ' detik.');
+      say(layers.length + ' layer siap diunduh. ' + seconds + ' detik.' + semanticNote);
       showToast(layers.length + ' layer siap.');
     }
   } catch (err) {
@@ -1290,7 +1405,6 @@ fileInput.addEventListener('change', function () {
   loadFile(fileInput.files[0]);
   fileInput.value = '';
 });
-pickBtn.addEventListener('click', function () { fileInput.click(); });
 clearBtn.addEventListener('click', function () {
   runToken++;
   loadToken++;
@@ -1469,45 +1583,273 @@ function refineMatte(data, width, height) {
 // Model diunduh sekali lalu cache browser, gambar tidak ke server.
 var removeBgBtn = document.getElementById('remove-bg');
 var removeBgPipe = null;
+var personSegmenter = null;
+var semanticCache = { source: null, promise: null, map: null };
 function syncRemoveBg() {
   removeBgBtn.disabled = !sourceCanvas;
 }
 new MutationObserver(syncRemoveBg).observe(splitBtn,
   { attributes: true, attributeFilter: ['disabled'] });
+
+async function loadRemoveBgPipe(report) {
+  if (removeBgPipe) return removeBgPipe;
+  var lib = await import(
+    'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
+  removeBgPipe = await lib.pipeline('background-removal', 'Xenova/modnet', {
+    dtype: 'fp32',
+    progress_callback: function (info) {
+      if (info && info.status === 'progress' && info.total && report) {
+        var pct = Math.round(info.loaded / info.total * 100);
+        report(Math.max(2, Math.round(pct * 0.16)),
+          'Mengunduh model subjek ' + pct + '%.');
+      }
+    }
+  });
+  return removeBgPipe;
+}
+
+// Kanvas subjek transparan hasil remove background, dipakai tombol
+// Remove Background dan sebagai batas subjek/latar Split Layers.
+async function getMatteCanvas(report) {
+  var src = sourceCanvas;
+  if (!src) throw new Error('no-source');
+  var data = src.getContext('2d', { willReadFrequently: true })
+    .getImageData(0, 0, src.width, src.height).data;
+  var transparent = 0;
+  for (var i = 3; i < data.length; i += 4) {
+    if (data[i] < 250) transparent++;
+  }
+  // Gambar yang sudah transparan tidak perlu remove background lagi.
+  if (transparent > src.width * src.height * 0.02) {
+    var copy = document.createElement('canvas');
+    copy.width = src.width; copy.height = src.height;
+    copy.getContext('2d').drawImage(src, 0, 0);
+    return copy;
+  }
+  if (report) report(4, 'Menyiapkan model subjek.');
+  var pipe = await loadRemoveBgPipe(report);
+  if (report) report(18, 'Memisahkan subjek dari latar.');
+  var output = await pipe(src.toDataURL('image/png'));
+  var raw = Array.isArray(output) ? output[0] : output;
+  var out = document.createElement('canvas');
+  out.width = raw.width;
+  out.height = raw.height;
+  var imageData = new ImageData(
+    new Uint8ClampedArray(raw.data), raw.width, raw.height);
+  refineMatte(imageData.data, raw.width, raw.height);
+  out.getContext('2d').putImageData(imageData, 0, 0);
+  return out;
+}
+
+// Model bagian orang Apache-2.0: 0 latar, 1 rambut, 2 kulit badan,
+// 3 muka, 4 baju, 5 aksesori. Jalan di browser, model sekitar 16 MB.
+async function loadPersonSegmenter(report) {
+  if (personSegmenter) return personSegmenter;
+  if (report) report(20, 'Menyiapkan model bagian orang.');
+  var lib = await import(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+  var vision = await lib.FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  var options = {
+    baseOptions: {
+      modelAssetPath: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass/resolve/main/selfie_multiclass_256x256.tflite',
+      delegate: 'GPU'
+    },
+    runningMode: 'IMAGE',
+    outputCategoryMask: false,
+    outputConfidenceMasks: true
+  };
+  try {
+    personSegmenter = await lib.ImageSegmenter.createFromOptions(vision, options);
+  } catch (gpuErr) {
+    options = {
+      baseOptions: {
+        modelAssetPath: options.baseOptions.modelAssetPath,
+        delegate: 'CPU'
+      },
+      runningMode: 'IMAGE',
+      outputCategoryMask: false,
+      outputConfidenceMasks: true
+    };
+    personSegmenter = await lib.ImageSegmenter.createFromOptions(vision, options);
+  }
+  return personSegmenter;
+}
+
+async function getPersonLabels(report, matte) {
+  var segmenter = await loadPersonSegmenter(report);
+  if (report) report(26, 'Mengenali rambut, muka, kulit, dan baju.');
+  var w = sourceCanvas.width, h = sourceCanvas.height;
+  // Kotak subjek dari matte, untuk crop persegi di sepanjang badan.
+  // Foto full-body yang tinggi tidak dipaksa masuk model selfie sekaligus.
+  var mdata = matte.getContext('2d', { willReadFrequently: true })
+    .getImageData(0, 0, matte.width, matte.height).data;
+  var minX = matte.width, minY = matte.height, maxX = -1, maxY = -1;
+  for (var my = 0; my < matte.height; my++) {
+    for (var mx = 0; mx < matte.width; mx++) {
+      if (mdata[(my * matte.width + mx) * 4 + 3] >= 128) {
+        if (mx < minX) minX = mx;
+        if (mx > maxX) maxX = mx;
+        if (my < minY) minY = my;
+        if (my > maxY) maxY = my;
+      }
+    }
+  }
+  if (maxX < 0) throw new Error('subject-not-found');
+  minX = Math.floor(minX * w / matte.width);
+  maxX = Math.ceil((maxX + 1) * w / matte.width);
+  minY = Math.floor(minY * h / matte.height);
+  maxY = Math.ceil((maxY + 1) * h / matte.height);
+  var bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+  var side = Math.round(Math.max(bw, bh / 2.2));
+  side = Math.max(64, Math.min(Math.max(w, h), side));
+  var tiles = [];
+  if (bh >= bw) {
+    var stepY = Math.max(1, Math.round(side * 0.62));
+    for (var ty = minY; ; ty += stepY) {
+      var cy = Math.min(ty, Math.max(0, maxY - side));
+      tiles.push({ x: Math.round((minX + maxX - side) / 2), y: cy });
+      if (cy + side >= maxY || tiles.length >= 5) break;
+    }
+  } else {
+    var stepX = Math.max(1, Math.round(side * 0.62));
+    for (var tx = minX; ; tx += stepX) {
+      var cx = Math.min(tx, Math.max(0, maxX - side));
+      tiles.push({ x: cx, y: Math.round((minY + maxY - side) / 2) });
+      if (cx + side >= maxX || tiles.length >= 5) break;
+    }
+  }
+  var labels = new Uint8Array(w * h);
+  var best = new Float32Array(w * h);
+  for (var t = 0; t < tiles.length; t++) {
+    var tile = tiles[t];
+    var input = document.createElement('canvas');
+    input.width = side;
+    input.height = side;
+    var ictx = input.getContext('2d');
+    ictx.fillStyle = '#fff';
+    ictx.fillRect(0, 0, side, side);
+    // Komposit ke putih supaya piksel transparan tidak dibaca hitam.
+    ictx.drawImage(sourceCanvas, -tile.x, -tile.y);
+    var masks = await new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (!done) { done = true; reject(new Error('segment-timeout')); }
+      }, 60000);
+      try {
+        segmenter.segment(input, function (result) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try {
+            var out = (result.confidenceMasks || []).map(function (mask) {
+              var item = {
+                width: mask.width, height: mask.height,
+                values: new Float32Array(mask.getAsFloat32Array())
+              };
+              if (mask.close) mask.close();
+              return item;
+            });
+            if (!out.length) throw new Error('segment-empty');
+            resolve(out);
+          } catch (err) { reject(err); }
+        });
+      } catch (err) {
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+    for (var label = 0; label < masks.length; label++) {
+      var mask = masks[label];
+      for (var y = 0; y < side; y++) {
+        var sy = tile.y + y;
+        if (sy < 0 || sy >= h) continue;
+        var maskY = Math.min(mask.height - 1,
+          Math.floor((y + 0.5) * mask.height / side));
+        for (var x = 0; x < side; x++) {
+          var sx = tile.x + x;
+          if (sx < 0 || sx >= w) continue;
+          var maskX = Math.min(mask.width - 1,
+            Math.floor((x + 0.5) * mask.width / side));
+          var score = mask.values[maskY * mask.width + maskX];
+          var at = sy * w + sx;
+          if (score > best[at]) {
+            best[at] = score;
+            labels[at] = label;
+          }
+        }
+      }
+    }
+  }
+  return { width: w, height: h, labels: labels };
+}
+
+// Peta akhir: batas subjek/latar dari remove background, label bagian
+// orang hanya di dalam subjek. Piksel latar tidak bisa jadi baju/rambut,
+// piksel subjek yang tidak dikenali jadi Karakter lainnya.
+async function getSemanticMap(report) {
+  var src = sourceCanvas;
+  if (!src) return null;
+  if (semanticCache.source === src && semanticCache.map) {
+    return semanticCache.map;
+  }
+  if (semanticCache.source === src && semanticCache.promise) {
+    return semanticCache.promise;
+  }
+  semanticCache = { source: src, promise: null, map: null };
+  semanticCache.promise = (async function () {
+    var matte = await getMatteCanvas(report);
+    var person = await getPersonLabels(report, matte);
+    var w = src.width, h = src.height, n = w * h;
+    var matteData = matte.getContext('2d', { willReadFrequently: true })
+      .getImageData(0, 0, matte.width, matte.height).data;
+    var labels = new Uint8Array(n);
+    var subject = 0, recognized = 0;
+    for (var y = 0; y < h; y++) {
+      var my = Math.min(matte.height - 1, Math.floor((y + 0.5) * matte.height / h));
+      var py = Math.min(person.height - 1, Math.floor((y + 0.5) * person.height / h));
+      for (var x = 0; x < w; x++) {
+        var mx = Math.min(matte.width - 1, Math.floor((x + 0.5) * matte.width / w));
+        var px = Math.min(person.width - 1, Math.floor((x + 0.5) * person.width / w));
+        var alpha = matteData[(my * matte.width + mx) * 4 + 3];
+        if (alpha < 128) continue;
+        subject++;
+        var part = person.labels[py * person.width + px];
+        if (part >= 1 && part <= 5) recognized++;
+        labels[y * w + x] = part >= 1 && part <= 5 ? part : 6;
+      }
+    }
+    var subjectFraction = subject / n;
+    if (subjectFraction < 0.005 || subjectFraction > 0.98) {
+      throw new Error('subject-not-found');
+    }
+    var map = { width: w, height: h, labels: labels,
+      subjectFraction: subjectFraction,
+      recognizedFraction: subject ? recognized / subject : 0 };
+    if (semanticCache.source === src) semanticCache.map = map;
+    if (report) report(30, 'Subjek dan latar terpisah.');
+    return map;
+  })();
+  try {
+    return await semanticCache.promise;
+  } catch (err) {
+    if (semanticCache.source === src) semanticCache.promise = null;
+    throw err;
+  }
+}
+
 removeBgBtn.addEventListener('click', async function () {
   if (!sourceCanvas) return;
   var started = performance.now();
   removeBgBtn.disabled = true;
-  progressBox.classList.add('show');
+  progressBox.style.display = 'block';
   progressBar.style.width = '4%';
   say('Menyiapkan model hapus background, unduhan pertama sekitar 26 MB.');
   try {
-    if (!removeBgPipe) {
-      var lib = await import(
-        'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
-      removeBgPipe = await lib.pipeline('background-removal', 'Xenova/modnet', {
-        dtype: 'fp32',
-        progress_callback: function (info) {
-          if (info && info.status === 'progress' && info.total) {
-            var pct = Math.round(info.loaded / info.total * 100);
-            progressBar.style.width = Math.max(4, pct) + '%';
-            say('Mengunduh model ' + pct + '%.');
-          }
-        }
-      });
-    }
-    progressBar.style.width = '92%';
-    say('Memisahkan subjek dari latar.');
-    var url = sourceCanvas.toDataURL('image/png');
-    var output = await removeBgPipe(url);
-    var raw = Array.isArray(output) ? output[0] : output;
-    var out = document.createElement('canvas');
-    out.width = raw.width;
-    out.height = raw.height;
-    var imageData = new ImageData(
-      new Uint8ClampedArray(raw.data), raw.width, raw.height);
-    refineMatte(imageData.data, raw.width, raw.height);
-    out.getContext('2d').putImageData(imageData, 0, 0);
+    var out = await getMatteCanvas(function (pct, text) {
+      progressBar.style.width = Math.max(4, pct * 4) + '%';
+      say(text);
+    });
     characterCanvas = out;
     var charCanvas = document.getElementById('char-canvas');
     charCanvas.width = out.width;
@@ -1523,7 +1865,7 @@ removeBgBtn.addEventListener('click', async function () {
     say('Hapus background gagal. Periksa koneksi untuk unduhan model, lalu coba lagi.', true);
   } finally {
     setTimeout(function () {
-      progressBox.classList.remove('show');
+      progressBox.style.display = 'none';
       progressBar.style.width = '0';
     }, 600);
     syncRemoveBg();
