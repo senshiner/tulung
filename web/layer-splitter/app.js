@@ -1353,6 +1353,118 @@ drop.addEventListener('drop', function (event) {
 });
 
 
+// refineMatte(data, width, height)
+// Post-process matte MODNet in-place pada RGBA Uint8ClampedArray (ImageData.data).
+// 1) Levels+gamma alpha: buang halo semi-transparan latar.
+// 2) Erosi alpha 1px (min-filter 3x3) hanya pada piksel semi-transparan,
+//    supaya interior solid dan helai rambut solid 1-2px tidak bolong/hilang.
+// 3) Dekontaminasi warna tepi: unmix C = a*F + (1-a)*B terhadap warna
+//    latar dominan di tepi subjek (median piksel alpha rendah yang
+//    bersebelahan dengan subjek), F = (C - (1-a)*B) / a.
+// Asumsi: RGB output model adalah warna asli gambar (bukan premultiplied /
+// di-nol-kan), seperti output pipeline background-removal transformers.js.
+// O(width*height), 3 pass, tanpa library.
+function refineMatte(data, width, height) {
+  var n = width * height;
+  if (!data || data.length < n * 4 || width < 3 || height < 3) return data;
+
+  var LO = 18, HI = 235, GAMMA = 1.35, SOLID = 242;
+
+  // --- Pass 1: estimasi warna latar dominan tepi (median per kanal) ---
+  var hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  var bgCount = 0;
+  var x, y, i, p;
+  for (y = 0; y < height; y++) {
+    for (x = 0; x < width; x++) {
+      p = y * width + x;
+      i = p * 4;
+      if (data[i + 3] > 10) continue;
+      // Hanya latar yang menempel tepi subjek (tetangga 4-arah alpha > 40).
+      var nearSubject =
+        (x > 0 && data[i - 4 + 3] > 40) ||
+        (x < width - 1 && data[i + 4 + 3] > 40) ||
+        (y > 0 && data[i - width * 4 + 3] > 40) ||
+        (y < height - 1 && data[i + width * 4 + 3] > 40);
+      if (!nearSubject) continue;
+      hist[0][data[i]]++; hist[1][data[i + 1]]++; hist[2][data[i + 2]]++;
+      bgCount++;
+    }
+  }
+  if (bgCount < 32) { // Subjek memenuhi frame: pakai semua piksel alpha rendah.
+    hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+    bgCount = 0;
+    for (p = 0; p < n; p++) {
+      i = p * 4;
+      if (data[i + 3] > 10) continue;
+      hist[0][data[i]]++; hist[1][data[i + 1]]++; hist[2][data[i + 2]]++;
+      bgCount++;
+    }
+  }
+  var bg = null;
+  if (bgCount >= 16) {
+    bg = [0, 0, 0];
+    for (var c = 0; c < 3; c++) {
+      var half = bgCount >> 1, acc = 0;
+      for (var v = 0; v < 256; v++) {
+        acc += hist[c][v];
+        if (acc > half) { bg[c] = v; break; }
+      }
+    }
+  }
+
+  // --- Pass 2: levels + gamma alpha ---
+  var origA = new Uint8Array(n);
+  var alpha = new Uint8Array(n);
+  var range = HI - LO;
+  for (p = 0; p < n; p++) {
+    var a = data[p * 4 + 3];
+    origA[p] = a;
+    if (a <= LO) alpha[p] = 0;
+    else if (a >= HI) alpha[p] = 255;
+    else alpha[p] = Math.round(Math.pow((a - LO) / range, GAMMA) * 255);
+  }
+
+  // --- Pass 3: erosi 1px + dekontaminasi warna tepi ---
+  for (y = 0; y < height; y++) {
+    for (x = 0; x < width; x++) {
+      p = y * width + x;
+      i = p * 4;
+      var a2 = alpha[p];
+      if (a2 > 0 && a2 < SOLID) {
+        var m = a2;
+        for (var dy = -1; dy <= 1; dy++) {
+          var yy = y + dy;
+          if (yy < 0 || yy >= height) continue;
+          var row = yy * width;
+          for (var dx = -1; dx <= 1; dx++) {
+            var xx = x + dx;
+            if (xx < 0 || xx >= width) continue;
+            var na = alpha[row + xx];
+            if (na < m) m = na;
+          }
+        }
+        a2 = m;
+      }
+      data[i + 3] = a2;
+      if (a2 === 0) { // Cegah fringe RGB saat PNG di-scale/dikomposit.
+        data[i] = 0; data[i + 1] = 0; data[i + 2] = 0;
+      } else if (bg && a2 < 250 && origA[p] > 10) {
+        var af = origA[p] / 255;
+        // Redam koreksi pada alpha sangat kecil (pembagian /a mengamplifikasi noise).
+        var k = (af - 0.04) / 0.2;
+        if (k > 1) k = 1; else if (k < 0) k = 0;
+        if (k > 0) {
+          for (c = 0; c < 3; c++) {
+            var unmixed = (data[i + c] - (1 - af) * bg[c]) / af;
+            data[i + c] = data[i + c] + k * (unmixed - data[i + c]);
+          }
+        }
+      }
+    }
+  }
+  return data;
+}
+
 // Hapus background pintar: model matting ringan jalan di browser.
 // Model diunduh sekali lalu cache browser, gambar tidak ke server.
 var removeBgBtn = document.getElementById('remove-bg');
@@ -1394,6 +1506,7 @@ removeBgBtn.addEventListener('click', async function () {
     out.height = raw.height;
     var imageData = new ImageData(
       new Uint8ClampedArray(raw.data), raw.width, raw.height);
+    refineMatte(imageData.data, raw.width, raw.height);
     out.getContext('2d').putImageData(imageData, 0, 0);
     characterCanvas = out;
     var charCanvas = document.getElementById('char-canvas');

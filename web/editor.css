@@ -6,7 +6,7 @@
   border:1.5px solid var(--line,#C4BCCB);
   box-shadow:inset 0 0 0 4px rgba(247,243,236,.55);
 }
-.canvas,.stage-wrap,.preview-box{min-height:240px}
+.canvas,.stage-wrap,.preview-box{min-height:200px}
 .stage-wrap canvas,.preview-box canvas{box-shadow:0 6px 18px rgba(38,34,46,.18);
   height:auto!important;max-height:52vh;object-fit:contain}
 
@@ -42,7 +42,7 @@
 .actions,.row.actions{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;
   margin-bottom:12px;
   background:rgba(247,243,236,.94);border:1.5px solid var(--line,#C4BCCB);
-  border-radius:18px;padding:10px;backdrop-filter:blur(4px)}
+  border-radius:14px;padding:8px;backdrop-filter:blur(4px)}
 .actions .btn,.actions button{flex:1}
 
 /* Kemajuan proses: batang tipis di atas status. */
