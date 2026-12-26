@@ -152,12 +152,12 @@
       <div class="slider-row">
         <div class="slider-head"><label for="colors">Colors</label><output id="colors-out">12</output></div>
         <input type="range" id="colors" min="4" max="32" step="1" value="12">
-        <p class="hint">Sedikit warna = bidang lebih besar.</p>
+        <p class="hint">Sedikit warna = bagian lebih besar, serpihan digabung ke tetangga.</p>
       </div>
       <div class="slider-row">
         <div class="slider-head"><label for="detail">Min Area</label><output id="detail-out">250 px</output></div>
         <input type="range" id="detail" min="10" max="1000" step="10" value="250">
-        <p class="hint">Area di bawah nilai ini digabung ke warna terdekat.</p>
+        <p class="hint">Area di bawah nilai ini digabung ke bagian terdekat. Serpihan di bawah 0,1% gambar selalu digabung, layer kosong dibuang.</p>
       </div>
     </div>
 
@@ -172,7 +172,7 @@
       Full-size PNG, same size as source
     </label>
     <p class="hint">ZIP juga berisi daftar posisi tiap layer. Nama layer bisa diganti.</p>
-    <p class="hint">Split Layers memakai model pintar di browser: subjek dipisah dari latar, bagian orang dikenali sebagai rambut, muka, kulit, baju, dan aksesori. Unduhan pertama sekitar 42 MB lalu tersimpan di cache. Gambar tidak dikirim ke server. Nama isi latar mengikuti wilayah warna, bukan tebakan gedung atau jalan.</p>
+    <p class="hint">Split Layers memakai model pintar di browser: subjek dipisah dari latar, bagian orang pada foto dikenali sebagai rambut, muka, kulit, baju, dan aksesori. Ilustrasi anime belum dikenali per bagian, hasilnya wilayah di dalam subjek dan masking manual. Unduhan pertama sekitar 42 MB lalu tersimpan di cache. Gambar tidak dikirim ke server. Nama layer mengikuti bagian subjek, bukan warna. Bila model gagal dimuat, hasil memakai wilayah dan diberi nama Wilayah.</p>
 
     <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
 

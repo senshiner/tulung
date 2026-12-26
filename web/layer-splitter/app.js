@@ -575,6 +575,51 @@ async function splitLayers(colorTarget, minRegion, report, semanticSource) {
     });
   }
 
+  // Serpihan di bawah 0,1% gambar digabung ke tetangga dominan
+  // (tepi bersama terpanjang), di semua mode termasuk Detailed.
+  // Tanpa ini serpihan 16x18 jadi layer sendiri bernama warna.
+  (function mergeTinyFragments() {
+    var tinyLimit = Math.max(24, 0.001 * n);
+    for (var round = 0; round < 3; round++) {
+      var roots = [];
+      var seen = {};
+      for (var i = 0; i < regionCount; i++) {
+        var r = find(i);
+        if (!seen[r]) { seen[r] = true; roots.push(r); }
+      }
+      if (roots.length < 2) return;
+      var merged = false;
+      roots.sort(function (a, b) { return counts[a] - counts[b]; });
+      roots.forEach(function (root) {
+        if (find(root) !== root || counts[root] >= tinyLimit) return;
+        var best = -1, bestEdge = -1;
+        if (neighbors[root]) {
+          neighbors[root].forEach(function (sharedEdge, other) {
+            var oroot = find(other);
+            if (oroot === root) return;
+            if (sharedEdge > bestEdge) { bestEdge = sharedEdge; best = oroot; }
+          });
+        }
+        if (best < 0) {
+          // Pulau tanpa tetangga: gabung ke wilayah terbesar se-label.
+          roots.forEach(function (cand) {
+            if (cand === root || find(cand) !== cand) return;
+            if (semantic && regionSemantic[cand] !== regionSemantic[root]) return;
+            if (best < 0 || counts[cand] > counts[best]) best = cand;
+          });
+        }
+        if (best < 0) return;
+        parent[root] = best;
+        counts[best] += counts[root];
+        sumR[best] += sumR[root];
+        sumG[best] += sumG[root];
+        sumB[best] += sumB[root];
+        merged = true;
+      });
+      if (!merged) return;
+    }
+  })();
+
   // Piksel tepi semi-transparan ikut wilayah tetangganya.
   var pending = edgePixels;
   for (var epPass = 0; epPass < 8 && pending.length; epPass++) {
@@ -761,19 +806,17 @@ async function splitLayers(colorTarget, minRegion, report, semanticSource) {
         : [fin2.r / fin2.count, fin2.g / fin2.count, fin2.b / fin2.count];
       var color = colorName(Math.round(dom[0]), Math.round(dom[1]), Math.round(dom[2]));
       if (semantic) {
+        // Nama bagian, bukan warna: "Kulit", "Kulit 2", bukan "Kulit Merah".
         var groupNames = { 0: 'Latar', 1: 'Rambut', 2: 'Kulit', 3: 'Muka',
           4: 'Baju', 5: 'Aksesori', 6: 'Karakter lainnya' };
         var group = groupNames[fin2.semantic] || 'Karakter lainnya';
-        if (fin2.semantic === 0 || semanticCounts[fin2.semantic] > 1) {
-          var named = group + ' ' + color;
-          nameCounts[named] = (nameCounts[named] || 0) + 1;
-          name = nameCounts[named] > 1 ? named + ' ' + nameCounts[named] : named;
-        } else {
-          name = group;
-        }
+        nameCounts[group] = (nameCounts[group] || 0) + 1;
+        name = semanticCounts[fin2.semantic] > 1 && nameCounts[group] > 1
+          ? group + ' ' + nameCounts[group] : group;
       } else {
-        nameCounts[color] = (nameCounts[color] || 0) + 1;
-        name = color + ' ' + nameCounts[color];
+        // Tanpa model bagian, nama jujur wilayah, bukan tebakan bagian.
+        nameCounts.Wilayah = (nameCounts.Wilayah || 0) + 1;
+        name = 'Wilayah ' + nameCounts.Wilayah;
       }
     }
     // Tambalan di bawah tetangga: Latar lebih jauh, layer lain secukupnya.
@@ -855,6 +898,16 @@ async function splitLayers(colorTarget, minRegion, report, semanticSource) {
       await nextFrame();
     }
   }
+  // Layer kosong/hampir kosong dibuang, tidak masuk daftar unduhan.
+  result = result.filter(function (layer) {
+    if (layer.count < Math.max(12, 0.0002 * n)) return false;
+    var c = layer.canvas;
+    var d = c.getContext('2d', { willReadFrequently: true })
+      .getImageData(0, 0, c.width, c.height).data;
+    var solid = 0;
+    for (var i = 3; i < d.length; i += 16) if (d[i] > 24) solid++;
+    return solid >= 4;
+  });
   report(100, 'Selesai.');
   return result;
 }
